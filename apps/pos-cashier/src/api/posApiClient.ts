@@ -459,7 +459,8 @@ export class PosApiClient {
     });
 
     if (!res.ok) {
-      throw new Error(`Failed to delete category: ${res.status}`);
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to delete category: ${res.status}`);
     }
 
     return res.json();
@@ -512,7 +513,8 @@ export class PosApiClient {
     });
 
     if (!res.ok) {
-      throw new Error(`Failed to delete product: ${res.status}`);
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to delete product: ${res.status}`);
     }
 
     return res.json();

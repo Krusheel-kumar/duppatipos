@@ -622,9 +622,14 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                               <button
                                 type="button"
                                 className="btn btn-danger btn-sm"
-                                onClick={() => {
-                                  if (window.confirm(`Delete/archive "${p.name}"? Existing invoices will remain intact.`)) {
-                                    onDeactivateProduct(p.id);
+                                onClick={async () => {
+                                  if (!window.confirm(`Delete/archive "${p.name}"? Existing invoices will remain intact.`)) return;
+                                  setErrorMsg(null);
+                                  try {
+                                    await onDeactivateProduct(p.id);
+                                    setSuccessMsg(`Deleted "${p.name}"`);
+                                  } catch (err) {
+                                    setErrorMsg(err instanceof Error ? err.message : 'Failed to delete product');
                                   }
                                 }}
                               >
@@ -722,9 +727,14 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                               <button
                                 type="button"
                                 className="btn btn-danger btn-sm"
-                                onClick={() => {
-                                  if (window.confirm(`Delete category "${c.name}" and its sub-categories?`)) {
-                                    onDeactivateCategory(c.id);
+                                onClick={async () => {
+                                  if (!window.confirm(`Delete category "${c.name}" and its sub-categories?`)) return;
+                                  setErrorMsg(null);
+                                  try {
+                                    await onDeactivateCategory(c.id);
+                                    setSuccessMsg(`Deleted category "${c.name}"`);
+                                  } catch (err) {
+                                    setErrorMsg(err instanceof Error ? err.message : 'Failed to delete category');
                                   }
                                 }}
                               >
@@ -761,9 +771,14 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                               <button
                                 type="button"
                                 className="btn btn-danger btn-sm"
-                                onClick={() => {
-                                  if (window.confirm(`Delete sub-category "${sub.name}"?`)) {
-                                    onDeactivateCategory(sub.id);
+                                onClick={async () => {
+                                  if (!window.confirm(`Delete sub-category "${sub.name}"?`)) return;
+                                  setErrorMsg(null);
+                                  try {
+                                    await onDeactivateCategory(sub.id);
+                                    setSuccessMsg(`Deleted sub-category "${sub.name}"`);
+                                  } catch (err) {
+                                    setErrorMsg(err instanceof Error ? err.message : 'Failed to delete sub-category');
                                   }
                                 }}
                               >
