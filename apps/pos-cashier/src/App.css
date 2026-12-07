@@ -7552,3 +7552,115 @@ body, .pos-app-layout {
 .krunnex-post-sale-opts input[type="checkbox"] {
   accent-color: #6d28d9;
 }
+
+/* --- Compact Modern Sizing Polish for Checkout Panel --- */
+.register-payment-panel-header {
+  padding: 10px 14px;
+}
+
+.krunnex-checkout-title {
+  font-size: 1.05rem !important;
+}
+
+.krunnex-pay-form {
+  gap: 9px;
+  padding: 12px 14px !important;
+}
+
+.krunnex-pay-section {
+  gap: 6px;
+}
+
+.krunnex-pay-section-head,
+.krunnex-pay-fieldset legend {
+  font-size: 0.72rem;
+  margin-bottom: 5px;
+}
+
+.krunnex-icon-input,
+.krunnex-phone-group,
+.krunnex-currency-input {
+  border-radius: 7px;
+  border-width: 1px;
+}
+
+.krunnex-input-icon,
+.krunnex-phone-prefix,
+.krunnex-currency-input > span {
+  padding: 6px 9px;
+  font-size: 0.78rem;
+}
+
+.krunnex-icon-input input,
+.krunnex-phone-group input,
+.krunnex-currency-input input {
+  padding: 6px 9px;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.krunnex-icon-input input::placeholder,
+.krunnex-phone-group input::placeholder,
+.krunnex-currency-input input::placeholder,
+.krunnex-text-input::placeholder {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: #94a3b8;
+}
+
+.krunnex-pay-card {
+  padding: 7px 4px;
+  border-radius: 8px;
+  border-width: 1px;
+  font-size: 0.73rem;
+  gap: 2px;
+}
+
+.krunnex-pay-icon {
+  font-size: 0.95rem;
+}
+
+.krunnex-tender-chips button {
+  padding: 5px 7px;
+  font-size: 0.72rem;
+  border-radius: 6px;
+}
+
+.krunnex-change-banner {
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  border-radius: 7px;
+}
+
+.krunnex-change-banner strong {
+  font-size: 0.88rem;
+}
+
+.krunnex-totals-card {
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.77rem;
+}
+
+.krunnex-total-banner {
+  padding: 9px 13px;
+  border-radius: 8px;
+}
+
+.krunnex-total-banner span {
+  font-size: 0.75rem;
+}
+
+.krunnex-total-banner strong {
+  font-size: 1.18rem;
+}
+
+.krunnex-post-sale-opts {
+  font-size: 0.72rem;
+}
+
+.krunnex-complete-sale-btn {
+  padding: 9px 14px !important;
+  font-size: 0.86rem !important;
+  border-radius: 8px !important;
+}
