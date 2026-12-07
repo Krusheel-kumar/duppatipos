@@ -33,6 +33,7 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
   const [method, setMethod] = useState<PaymentMethod | 'SPLIT'>('CASH');
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
+  const [returningInfo, setReturningInfo] = useState<{ name: string; count: number } | null>(null);
   const [cash, setCash] = useState('');
   const [reference, setReference] = useState('');
   const [confirmed, setConfirmed] = useState(false);
@@ -120,6 +121,7 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
         items: cartItems.map((item) => ({
           productId: item.product.id,
           variantId: item.selectedVariant?.id ?? null,
+          barcodeUnitId: item.barcodeUnitId ?? null,
           quantity: item.quantity,
         })),
         payments,
@@ -177,8 +179,25 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
             <div className="register-mobile-field">
               <span>+91</span>
               <input type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[0-9]{10}"
-                maxLength={10} value={phone} onChange={(event) => setPhone(event.target.value.replace(/\D/g, ''))} disabled={fieldsLocked} />
+                maxLength={10} value={phone} onChange={(event) => {
+                  const digits = event.target.value.replace(/\D/g, '');
+                  setPhone(digits);
+                  setReturningInfo(null);
+                  if (digits.length === 10 && posApiClient.getToken()) {
+                    posApiClient.lookupCustomer(digits).then((res) => {
+                      if (res.found && res.customer) {
+                        setReturningInfo({ name: res.customer.name, count: res.recentInvoices?.length ?? 0 });
+                        if (!customerName.trim()) setCustomerName(res.customer.name);
+                      }
+                    }).catch(() => {});
+                  }
+                }} disabled={fieldsLocked} />
             </div>
+            {returningInfo && (
+              <div style={{ fontSize: '0.76rem', color: '#047857', fontWeight: 700, marginTop: '4px' }}>
+                ✓ Returning Guest: {returningInfo.name} ({returningInfo.count} recent bill{returningInfo.count === 1 ? '' : 's'})
+              </div>
+            )}
           </label>
           <fieldset disabled={fieldsLocked}>
             <legend>Payment method</legend>
@@ -225,7 +244,7 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
           <div className="register-payment-footer">
           <div className="register-inline-totals">
             <div><span>Subtotal</span><span>{currency.format(subtotal)}</span></div>
-            <div><span>Tax</span><span>{currency.format(tax)}</span></div>
+            <div><span>CGST + SGST</span><span>{currency.format(roundMoney(tax / 2))} + {currency.format(roundMoney(tax - roundMoney(tax / 2)))}</span></div>
             <div><strong>Total payable</strong><strong>{currency.format(total)}</strong></div>
           </div>
           {error && <p className="register-payment-error" role="alert">{error}</p>}

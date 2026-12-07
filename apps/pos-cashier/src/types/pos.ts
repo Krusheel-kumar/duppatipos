@@ -64,6 +64,14 @@ export interface AddOn {
   isActive: boolean;
 }
 
+export interface BarcodeUnit {
+  id: string;
+  barcode: string;
+  status: 'AVAILABLE' | 'SOLD' | 'RETURNED' | 'VOIDED';
+  soldInvoiceId?: string | null;
+  soldAt?: string | null;
+}
+
 export interface ProductVariant {
   id?: string;
   name: string;
@@ -75,6 +83,8 @@ export interface ProductVariant {
   threadCount?: string;
   dimensions?: string;
   currentStock?: number;
+  lowStock?: boolean;
+  barcodeUnits?: BarcodeUnit[];
   price: number;
   isActive: boolean;
   displayOrder?: number;
@@ -82,10 +92,12 @@ export interface ProductVariant {
 
 export interface ProductCategory {
   id: string;
+  parentId?: string | null;
   name: string;
   description?: string;
   displayOrder?: number;
   isActive?: boolean;
+  subcategories?: ProductCategory[];
 }
 
 export interface Product {
@@ -158,6 +170,8 @@ export interface CartItem {
   unitPrice: number;
   mrp?: number;
   lineTotal: number;
+  barcodeUnitId?: string;
+  scannedBarcode?: string;
 }
 
 export interface CalculationItemDetail {

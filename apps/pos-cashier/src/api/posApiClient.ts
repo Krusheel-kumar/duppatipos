@@ -975,6 +975,197 @@ export class PosApiClient {
 
     return res.json();
   }
+
+  public async scanBarcode(code: string): Promise<{
+    barcodeUnitId: string;
+    barcode: string;
+    status: 'AVAILABLE' | 'SOLD' | 'RETURNED' | 'VOIDED';
+    product: { id: string; name: string; brand?: string; fabric?: string; hsnCode?: string; taxRate: number; mrp: number; basePrice: number };
+    variant: { id: string; name: string; sizeLabel?: string; price: number; mrp: number; currentStock: number };
+  }> {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/barcodes/scan/${encodeURIComponent(code.trim())}`, {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Barcode scan failed (${res.status})`);
+    }
+    return data;
+  }
+
+  public async editBarcode(barcodeUnitId: string, barcode: string) {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/barcodes/${barcodeUnitId}`, {
+      method: 'PATCH',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ barcode }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Failed to edit barcode (${res.status})`);
+    return data;
+  }
+
+  public async adjustVariantStock(variantId: string, addQuantity: number) {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/variants/${variantId}/stock`, {
+      method: 'PATCH',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ addQuantity }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Failed to adjust stock (${res.status})`);
+    return data;
+  }
+
+  public async returnInvoice(
+    invoiceNumber: string,
+    payload: {
+      reason?: string;
+      refundMethod?: 'CASH' | 'UPI' | 'STORE_CREDIT';
+      restockBarcodes?: boolean;
+      items: Array<{ invoiceItemId: string; quantity: number }>;
+    }
+  ) {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/invoices/${encodeURIComponent(invoiceNumber)}/return`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Return failed (${res.status})`);
+    return data;
+  }
+
+  public async holdBill(payload: { label?: string; customerName?: string; customerPhone?: string; items: unknown[] }) {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/held-bills`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Hold bill failed (${res.status})`);
+    return data;
+  }
+
+  public async getHeldBills() {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/held-bills`, {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(`Failed to fetch held bills (${res.status})`);
+    return res.json();
+  }
+
+  public async deleteHeldBill(id: string) {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/held-bills/${id}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(`Failed to delete held bill (${res.status})`);
+    return res.json();
+  }
+
+  public async lookupCustomer(phone: string) {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/customers/lookup?phone=${encodeURIComponent(phone)}`, {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(`Customer lookup failed (${res.status})`);
+    return res.json();
+  }
+
+  public async getInvoiceByNumber(invoiceNumber: string) {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/invoices/${encodeURIComponent(invoiceNumber.trim())}`, {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Invoice not found (${res.status})`);
+    return data;
+  }
+
+  public async getUsers() {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/users`, {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(`Failed to fetch users (${res.status})`);
+    return res.json();
+  }
+
+  public async createUser(payload: { name: string; email: string; password: string; role: 'admin' | 'cashier' }) {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/users`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Failed to create user (${res.status})`);
+    return data;
+  }
+
+  public async updateUser(id: string, payload: { name?: string; password?: string; role?: 'admin' | 'cashier'; isActive?: boolean }) {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/users/${id}`, {
+      method: 'PATCH',
+      headers: this.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Failed to update user (${res.status})`);
+    return data;
+  }
+
+  public async getStore() {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/store`, {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(`Failed to fetch store (${res.status})`);
+    return res.json();
+  }
+
+  public async updateStore(payload: {
+    name?: string;
+    address?: string;
+    gstin?: string;
+    phone?: string;
+    invoicePrefix?: string;
+    receiptFooter?: string;
+    lowStockThreshold?: number;
+  }) {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/store`, {
+      method: 'PATCH',
+      headers: this.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Failed to update store (${res.status})`);
+    return data;
+  }
+
+  public async getGstr1Report(from?: string, to?: string) {
+    const url = new URL(`${this.config.baseUrl}/api/v1/reports/gstr1`);
+    if (from) url.searchParams.set('from', from);
+    if (to) url.searchParams.set('to', to);
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(`Failed to fetch GSTR-1 report (${res.status})`);
+    return res.json();
+  }
+
+  public async downloadGstr1Csv(from?: string, to?: string) {
+    const url = new URL(`${this.config.baseUrl}/api/v1/reports/gstr1`);
+    url.searchParams.set('format', 'csv');
+    if (from) url.searchParams.set('from', from);
+    if (to) url.searchParams.set('to', to);
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(`Failed to download GSTR-1 CSV (${res.status})`);
+    return res.text();
+  }
 }
 
 export const posApiClient = new PosApiClient();

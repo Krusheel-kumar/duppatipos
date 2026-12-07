@@ -16,9 +16,10 @@ import { AdminDashboard } from './AdminDashboard';
 import { AdminMenuManagement } from './AdminMenuManagement';
 import { AdminOrdersView } from './AdminOrdersView';
 import { AdminBillingView } from './AdminBillingView';
+import { AdminStoreStaffGstrView } from './AdminStoreStaffGstrView';
 import './Admin.css';
 
-type AdminTab = 'dashboard' | 'menu' | 'orders' | 'billing';
+type AdminTab = 'dashboard' | 'menu' | 'orders' | 'billing' | 'settings';
 
 interface AdminLayoutProps {
   onBackToPos?: () => void;
@@ -257,6 +258,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
           >
             <span>💳</span> Billing &amp; Invoices
           </button>
+          <button
+            type="button"
+            className={`admin-nav-btn ${activeTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveTab('settings')}
+          >
+            <span>⚙️</span> Staff, GST &amp; GSTR-1
+          </button>
         </nav>
 
         <div className="admin-sidebar-footer">
@@ -294,10 +302,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
         <header className="admin-header">
           <div className="admin-title-area">
             <h1>
-              {activeTab === 'dashboard' && 'Restaurant Dashboard'}
-              {activeTab === 'menu' && 'Menu & Catalog Management'}
+              {activeTab === 'dashboard' && 'Store Dashboard'}
+              {activeTab === 'menu' && 'Catalog & Inventory Management'}
               {activeTab === 'orders' && 'Order Management'}
               {activeTab === 'billing' && 'Billing & Payment Records'}
+              {activeTab === 'settings' && 'Staff, Store GST & GSTR-1 Export'}
             </h1>
           </div>
 
@@ -364,6 +373,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
               onRefresh={loadAdminData}
             />
           )}
+
+          {activeTab === 'settings' && <AdminStoreStaffGstrView />}
         </div>
       </main>
     </div>

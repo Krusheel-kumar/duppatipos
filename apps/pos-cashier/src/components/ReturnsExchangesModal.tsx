@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { Product } from '../types/pos';
+import { posApiClient } from '../api/posApiClient';
 import { IconSync, IconCreditNote, IconPackage, IconCheckCircle } from './icons';
 
 interface ReturnsExchangesModalProps {
@@ -21,6 +22,8 @@ export const ReturnsExchangesModal: React.FC<ReturnsExchangesModalProps> = ({
   const [returnItemPrice, setReturnItemPrice] = useState<number>(899);
   const [exchangeItemProdId, setExchangeItemProdId] = useState<string>(products[4]?.id || products[0]?.id || '');
   const [exchangeSuccessMsg, setExchangeSuccessMsg] = useState<string | null>(null);
+  const [loadedInvoiceItemId, setLoadedInvoiceItemId] = useState<string | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
 
   // Store Credit States
   const [creditCustomerPhone, setCreditCustomerPhone] = useState<string>('9876543210');
@@ -37,9 +40,43 @@ export const ReturnsExchangesModal: React.FC<ReturnsExchangesModalProps> = ({
   const exchangeItemPrice = exchangeProduct?.basePrice || 999;
   const differenceToPay = exchangeItemPrice - returnItemPrice;
 
-  const handleProcessExchange = () => {
+  const handleLookupInvoice = async () => {
+    setLookupError(null);
+    if (!posApiClient.getToken()) {
+      setLookupError('Sign in to API to fetch live invoices.');
+      return;
+    }
+    try {
+      const res = await posApiClient.getInvoiceByNumber(invoiceSearch);
+      const firstItem = res.invoice?.items?.[0];
+      if (firstItem) {
+        setLoadedInvoiceItemId(firstItem.id);
+        setReturnItemName(`${firstItem.itemName} (${firstItem.variantName || 'Standard'})`);
+        setReturnItemPrice(firstItem.lineTotal);
+      } else {
+        setLookupError('Invoice has no line items.');
+      }
+    } catch (err) {
+      setLookupError(err instanceof Error ? err.message : 'Invoice not found');
+    }
+  };
+
+  const handleProcessExchange = async () => {
+    if (loadedInvoiceItemId && posApiClient.getToken()) {
+      try {
+        await posApiClient.returnInvoice(invoiceSearch, {
+          reason: 'Size / Color Exchange',
+          refundMethod: 'STORE_CREDIT',
+          restockBarcodes: true,
+          items: [{ invoiceItemId: loadedInvoiceItemId, quantity: 1 }],
+        });
+      } catch (err) {
+        setLookupError(err instanceof Error ? err.message : 'Failed to record return in backend');
+        return;
+      }
+    }
     setExchangeSuccessMsg(
-      `✓ Exchange approved! Replaced "${returnItemName}" with "${exchangeProduct?.name}". Differential ${differenceToPay >= 0 ? `due: ₹${differenceToPay}` : `refund: ₹${Math.abs(differenceToPay)}`}. Stock updated.`
+      `✓ Exchange approved! Returned "${returnItemName}" & restored stock/barcode. Replacement: "${exchangeProduct?.name}". Differential ${differenceToPay >= 0 ? `due: ₹${differenceToPay}` : `refund: ₹${Math.abs(differenceToPay)}`}.`
     );
   };
 
@@ -213,18 +250,41 @@ export const ReturnsExchangesModal: React.FC<ReturnsExchangesModalProps> = ({
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
                       Lookup Original Bill Number / Scan Barcode:
                     </label>
-                    <input
-                      type="text"
-                      value={invoiceSearch}
-                      onChange={(e) => setInvoiceSearch(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '0.85rem',
-                      }}
-                    />
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <input
+                        type="text"
+                        value={invoiceSearch}
+                        onChange={(e) => setInvoiceSearch(e.target.value)}
+                        style={{
+                          flex: 1,
+                          padding: '8px 12px',
+                          borderRadius: '8px',
+                          border: '1px solid #cbd5e1',
+                          fontSize: '0.85rem',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleLookupInvoice}
+                        style={{
+                          background: '#0f172a',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '8px 14px',
+                          fontWeight: 700,
+                          fontSize: '0.82rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Fetch Bill
+                      </button>
+                    </div>
+                    {lookupError && (
+                      <div style={{ color: '#b91c1c', fontSize: '0.78rem', marginTop: '4px', fontWeight: 600 }}>
+                        {lookupError}
+                      </div>
+                    )}
                   </div>
 
                   <div

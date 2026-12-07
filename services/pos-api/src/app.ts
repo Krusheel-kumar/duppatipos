@@ -7,6 +7,7 @@ import { authRoutes } from './routes/auth.js';
 import { catalogRoutes } from './routes/catalog.js';
 import { invoiceRoutes } from './routes/invoices.js';
 import { reportRoutes } from './routes/reports.js';
+import { adminRoutes } from './routes/admin.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -37,6 +38,7 @@ export async function buildApp() {
   await app.register(catalogRoutes);
   await app.register(invoiceRoutes);
   await app.register(reportRoutes);
+  await app.register(adminRoutes);
 
   return app;
 }

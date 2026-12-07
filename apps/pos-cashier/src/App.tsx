@@ -19,6 +19,7 @@ import { ReturnsExchangesModal } from './components/ReturnsExchangesModal';
 import { MobileScannerApp } from './components/MobileScannerApp';
 import { MobileScannerPairModal } from './components/MobileScannerPairModal';
 import { LoginModal } from './components/LoginModal';
+import { HoldBillsModal, type HeldBillEntry } from './components/HoldBillsModal';
 import { subscribeToScannedBarcodes } from './utils/scannerSyncBus';
 import { posApiClient } from './api/posApiClient';
 import { getStoredTables, saveTables, type RestaurantTable } from './utils/tableStorage';
@@ -61,6 +62,8 @@ export function App() {
   const [isBarcodeStudioOpen, setIsBarcodeStudioOpen] = useState<boolean>(false);
   const [isDailyReportOpen, setIsDailyReportOpen] = useState<boolean>(false);
   const [isReturnsModalOpen, setIsReturnsModalOpen] = useState<boolean>(false);
+  const [isHoldModalOpen, setIsHoldModalOpen] = useState<boolean>(false);
+  const [heldBills, setHeldBills] = useState<HeldBillEntry[]>([]);
   const [retailBusy, setRetailBusy] = useState(false);
   const [retailInvoice, setRetailInvoice] = useState('');
   const [retailSaleSequence, setRetailSaleSequence] = useState(0);
@@ -276,9 +279,51 @@ export function App() {
   };
 
   // Retail Barcode Resolution Engine (Works for Camera Scanner & USB Barcode Guns)
-  const handleBarcodeDetected = useCallback((code: string) => {
+  const handleBarcodeDetected = useCallback(async (code: string) => {
     if (retailLocked || isCheckoutOpen) return;
     const clean = code.trim().toLowerCase();
+
+    // Strict piece-level barcode verification when connected to Node.js backend
+    if (posApiClient.getToken()) {
+      try {
+        const scanRes = await posApiClient.scanBarcode(code);
+        const matchedProd = products.find((p) => p.id === scanRes.product.id);
+        const matchedVar = matchedProd?.variants.find((v) => v.id === scanRes.variant.id);
+        if (matchedProd) {
+          setApiError(null);
+          setLastScan({ productId: matchedProd.id, variantId: matchedVar?.id });
+          setCartItems((prev) => {
+            if (prev.some((it) => it.barcodeUnitId === scanRes.barcodeUnitId)) {
+              setApiError(`Barcode "${scanRes.barcode}" is already in the current cart.`);
+              return prev;
+            }
+            const unitPrice = scanRes.variant.price ?? matchedProd.basePrice;
+            const mrp = scanRes.variant.mrp ?? matchedProd.mrp;
+            return [
+              ...prev,
+              {
+                id: `cart-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+                product: matchedProd,
+                selectedVariant: matchedVar,
+                selectedAddOns: [],
+                quantity: 1,
+                itemNotes: `Tag: ${scanRes.barcode}`,
+                unitPrice,
+                mrp,
+                lineTotal: unitPrice,
+                barcodeUnitId: scanRes.barcodeUnitId,
+                scannedBarcode: scanRes.barcode,
+              },
+            ];
+          });
+          return;
+        }
+      } catch (err) {
+        setApiError(err instanceof Error ? err.message : `Barcode "${code}" could not be scanned.`);
+        return;
+      }
+    }
+
     let foundProduct: Product | null = null;
     let foundVariant: ProductVariant | undefined = undefined;
 
@@ -1095,6 +1140,37 @@ export function App() {
             <button
               type="button"
               className="sidebar-nav-btn"
+              onClick={async () => {
+                if (cartItems.length > 0 && posApiClient.getToken()) {
+                  const label = window.prompt('Park current cart as (Customer / Note):', 'Walk-in Customer');
+                  if (label !== null) {
+                    try {
+                      await posApiClient.holdBill({ label: label.trim() || 'Held Bill', items: cartItems });
+                      handleClearCart();
+                      setOrderSuccessMessage(`Bill parked as "${label.trim() || 'Held Bill'}"`);
+                      setTimeout(() => setOrderSuccessMessage(null), 3000);
+                    } catch (err) {
+                      setApiError(err instanceof Error ? err.message : 'Failed to hold bill');
+                    }
+                  }
+                }
+                if (posApiClient.getToken()) {
+                  posApiClient.getHeldBills().then(setHeldBills).catch(() => {});
+                }
+                setIsHoldModalOpen(true);
+                setIsSidebarOpen(false);
+              }}
+              title="Hold / Park Current Bill or Resume Saved Bills"
+            >
+              <span className="sidebar-nav-icon">⏸</span>
+              <span className="sidebar-nav-label">
+                {cartItems.length > 0 ? 'Hold / Parked Bills' : `Parked Bills (${heldBills.length})`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="sidebar-nav-btn"
               onClick={() => {
                 setIsReturnsModalOpen(true);
                 setIsSidebarOpen(false);
@@ -1421,6 +1497,27 @@ export function App() {
         isOpen={isReturnsModalOpen}
         onClose={() => setIsReturnsModalOpen(false)}
         products={products}
+      />
+
+      {/* Hold / Parked Bills Drawer */}
+      <HoldBillsModal
+        isOpen={isHoldModalOpen}
+        onClose={() => setIsHoldModalOpen(false)}
+        heldBills={heldBills}
+        onResumeBill={async (hb) => {
+          setCartItems(Array.isArray(hb.itemsJson) ? hb.itemsJson : []);
+          if (posApiClient.getToken()) {
+            await posApiClient.deleteHeldBill(hb.id).catch(() => {});
+            setHeldBills((prev) => prev.filter((x) => x.id !== hb.id));
+          }
+          setIsHoldModalOpen(false);
+        }}
+        onDeleteBill={async (id) => {
+          if (posApiClient.getToken()) {
+            await posApiClient.deleteHeldBill(id).catch(() => {});
+          }
+          setHeldBills((prev) => prev.filter((x) => x.id !== id));
+        }}
       />
     </div>
   );

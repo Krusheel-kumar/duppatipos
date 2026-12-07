@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { ProductCategory, Product, AddOn, CategoryRequest, ProductRequest, AddOnRequest } from '../../types/pos';
 import { BarcodeLabelModal } from '../BarcodeLabelModal';
+import { posApiClient } from '../../api/posApiClient';
 
 interface AdminMenuManagementProps {
   categories: ProductCategory[];
@@ -461,7 +462,58 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                               style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
                             >
                               <span>🏷️</span>
-                              <span>Tag</span>
+                              <span>Print</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              title="Edit Barcode"
+                              onClick={async () => {
+                                const firstVariant = p.variants?.[0] as (typeof p.variants[0] & { barcodeUnits?: Array<{ id: string; barcode: string; status: string }> }) | undefined;
+                                const activeUnit = firstVariant?.barcodeUnits?.find((u) => u.status === 'AVAILABLE');
+                                const currentCode = activeUnit?.barcode || firstVariant?.barcode || p.barcode || '';
+                                const nextCode = window.prompt(`Edit barcode for "${p.name}":`, currentCode);
+                                if (!nextCode || nextCode.trim() === currentCode) return;
+                                if (activeUnit && posApiClient.getToken()) {
+                                  try {
+                                    await posApiClient.editBarcode(activeUnit.id, nextCode.trim());
+                                    setSuccessMsg(`Updated barcode to ${nextCode.trim()}`);
+                                    onRefresh();
+                                  } catch (err) {
+                                    setErrorMsg(err instanceof Error ? err.message : 'Failed to update barcode');
+                                  }
+                                } else {
+                                  setErrorMsg('Connect to API (Sign In) with an active barcode unit to edit barcodes.');
+                                }
+                              }}
+                              style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+                            >
+                              <span>✏️</span>
+                              <span>Edit Barcode</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              title="Add Stock & Auto-Generate Barcodes"
+                              onClick={async () => {
+                                const firstVariant = p.variants?.[0];
+                                if (!firstVariant?.id || !posApiClient.getToken()) {
+                                  setErrorMsg('Sign in to API to restock variants.');
+                                  return;
+                                }
+                                const qtyStr = window.prompt(`Add stock units for "${p.name}" (current: ${firstVariant.currentStock ?? 0}):`, '5');
+                                const qty = qtyStr ? parseInt(qtyStr, 10) : 0;
+                                if (!qty || qty <= 0) return;
+                                try {
+                                  const res = await posApiClient.adjustVariantStock(firstVariant.id, qty);
+                                  setSuccessMsg(`Added +${qty} stock & generated ${res.newBarcodes?.length ?? qty} active barcodes.`);
+                                  onRefresh();
+                                } catch (err) {
+                                  setErrorMsg(err instanceof Error ? err.message : 'Failed to restock');
+                                }
+                              }}
+                            >
+                              + Restock
                             </button>
                             {p.isActive && (
                               <button
