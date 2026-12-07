@@ -7664,3 +7664,65 @@ body, .pos-app-layout {
   font-size: 0.86rem !important;
   border-radius: 8px !important;
 }
+
+/* --- High-Specificity Compact Production Override for Checkout Panel --- */
+.register-payment-body.krunnex-pay-form {
+  gap: 10px !important;
+  padding: 12px 14px !important;
+}
+
+.register-payment-body .krunnex-sr-label {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  gap: 0 !important;
+  margin: 0 !important;
+}
+
+.register-payment-body .krunnex-icon-input,
+.register-payment-body .krunnex-phone-group,
+.register-payment-body .krunnex-currency-input {
+  height: 36px !important;
+  min-height: 36px !important;
+  border-radius: 7px !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+.register-payment-body .krunnex-input-icon,
+.register-payment-body .krunnex-phone-prefix,
+.register-payment-body .krunnex-currency-input > span {
+  height: 34px !important;
+  padding: 0 9px !important;
+  font-size: 0.78rem !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+.register-payment-body .krunnex-icon-input input,
+.register-payment-body .krunnex-phone-group input,
+.register-payment-body .krunnex-currency-input input {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 9px !important;
+  margin: 0 !important;
+  font-size: 0.8rem !important;
+  line-height: 34px !important;
+}
+
+.register-payment-body .krunnex-pay-card {
+  min-height: 52px !important;
+  padding: 6px 4px !important;
+}
+
+.register-payment-body .krunnex-totals-card {
+  padding: 8px 11px !important;
+  gap: 3px !important;
+}
+
+.register-payment-body .krunnex-totals-card > div {
+  border-top: none !important;
+  padding: 2px 0 !important;
+  margin: 0 !important;
+  font-size: 0.78rem !important;
+}
