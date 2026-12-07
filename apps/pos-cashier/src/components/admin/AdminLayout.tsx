@@ -118,21 +118,29 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
   }, [loadAdminData]);
 
   // Handlers for menu management
-  const handleCreateCategory = async (req: CategoryRequest) => {
+  const handleCreateCategory = async (req: CategoryRequest): Promise<ProductCategory> => {
+    let created: ProductCategory;
     try {
-      await posApiClient.createCategory(req);
+      created = await posApiClient.createCategory(req);
     } catch {
       // Offline fallback: save locally
-      const newCat: ProductCategory = {
+      created = {
         id: `cat-local-${Date.now()}`,
+        parentId: req.parentId ?? null,
         name: req.name,
         description: req.description,
         isActive: true,
       };
-      const updated = [...categories, newCat];
+      const updated = [...categories, created];
       setCategories(updated);
       localStorage.setItem('krunnex_admin_categories', JSON.stringify(updated));
     }
+    await loadAdminData();
+    return created;
+  };
+
+  const handleUpdateCategory = async (id: string, req: Partial<CategoryRequest>) => {
+    await posApiClient.updateCategory(id, req);
     await loadAdminData();
   };
 
@@ -183,6 +191,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
       setProducts(updated);
       localStorage.setItem('krunnex_admin_products', JSON.stringify(updated));
     }
+    await loadAdminData();
+  };
+
+  const handleUpdateProduct = async (id: string, req: Partial<ProductRequest>) => {
+    await posApiClient.updateProduct(id, req);
     await loadAdminData();
   };
 
@@ -350,8 +363,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
               isLoading={loading}
               onRefresh={loadAdminData}
               onCreateCategory={handleCreateCategory}
+              onUpdateCategory={handleUpdateCategory}
               onDeactivateCategory={handleDeactivateCategory}
               onCreateProduct={handleCreateProduct}
+              onUpdateProduct={handleUpdateProduct}
               onDeactivateProduct={handleDeactivateProduct}
               onCreateAddOn={handleCreateAddOn}
               onBackToPos={onBackToPos}

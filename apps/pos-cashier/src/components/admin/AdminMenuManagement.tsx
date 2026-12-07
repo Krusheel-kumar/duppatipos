@@ -9,9 +9,11 @@ interface AdminMenuManagementProps {
   addOns: AddOn[];
   isLoading: boolean;
   onRefresh: () => void;
-  onCreateCategory: (req: CategoryRequest) => Promise<void>;
+  onCreateCategory: (req: CategoryRequest) => Promise<ProductCategory | void>;
+  onUpdateCategory?: (id: string, req: Partial<CategoryRequest>) => Promise<void>;
   onDeactivateCategory: (id: string) => Promise<void>;
   onCreateProduct: (req: ProductRequest) => Promise<void>;
+  onUpdateProduct?: (id: string, req: Partial<ProductRequest>) => Promise<void>;
   onDeactivateProduct: (id: string) => Promise<void>;
   onCreateAddOn: (req: AddOnRequest) => Promise<void>;
   onBackToPos?: () => void;
@@ -24,8 +26,10 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
   isLoading,
   onRefresh,
   onCreateCategory,
+  onUpdateCategory,
   onDeactivateCategory,
   onCreateProduct,
+  onUpdateProduct,
   onDeactivateProduct,
   onCreateAddOn,
   onBackToPos,
@@ -53,7 +57,17 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
   const [prodBarcode, setProdBarcode] = useState('');
   const [prodMrp, setProdMrp] = useState('3499');
   const [prodPrice, setProdPrice] = useState('2699');
+  const [prodTaxRate, setProdTaxRate] = useState('5');
+  const [prodStock, setProdStock] = useState('5');
   const [prodCategoryId, setProdCategoryId] = useState('');
+  const [prodSubcategoryId, setProdSubcategoryId] = useState('');
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
+  // Inline Category / Sub-Category Creation inside Add Product Modal
+  const [showInlineNewCat, setShowInlineNewCat] = useState(false);
+  const [inlineCatName, setInlineCatName] = useState('');
+  const [showInlineNewSub, setShowInlineNewSub] = useState(false);
+  const [inlineSubName, setInlineSubName] = useState('');
 
   // Variant States
   const [prodVariantName, setProdVariantName] = useState('King Size (108"x108")');
@@ -91,15 +105,96 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
     }
   };
 
+  const openAddProductModal = () => {
+    setEditingProduct(null);
+    setProdName('');
+    setProdDesc('');
+    setProdFabric('100% Egyptian Cotton (400TC)');
+    setProdHsn('6302');
+    setProdBarcode('');
+    setProdMrp('3499');
+    setProdPrice('2699');
+    setProdTaxRate('5');
+    setProdStock('5');
+    setProdCategoryId(categories[0]?.id || '');
+    setProdSubcategoryId('');
+    setShowInlineNewCat(false);
+    setShowInlineNewSub(false);
+    setShowProductModal(true);
+  };
+
+  const openEditProductModal = (p: Product) => {
+    setEditingProduct(p);
+    setProdName(p.name);
+    setProdDesc(p.description || '');
+    setProdFabric(p.fabric || '');
+    setProdHsn(p.hsnCode || '6302');
+    setProdBarcode(p.barcode || p.sku || '');
+    setProdMrp(String(p.mrp ?? p.basePrice));
+    setProdPrice(String(p.basePrice));
+    setProdTaxRate(String(p.taxRate?.ratePercent ?? 5));
+    setProdStock(String(p.variants?.[0]?.currentStock ?? 1));
+    setProdCategoryId(p.category?.id || categories[0]?.id || '');
+    setProdSubcategoryId(p.subcategory?.id || '');
+    setShowInlineNewCat(false);
+    setShowInlineNewSub(false);
+    setShowProductModal(true);
+  };
+
+  const handleInlineCreateCategory = async (isSub: boolean) => {
+    const name = (isSub ? inlineSubName : inlineCatName).trim();
+    if (!name) return;
+    setErrorMsg(null);
+    try {
+      const parentId = isSub ? (prodCategoryId || categories[0]?.id || null) : null;
+      const created = await onCreateCategory({ name, parentId, isActive: true });
+      if (created && created.id) {
+        if (isSub) {
+          setProdSubcategoryId(created.id);
+          setInlineSubName('');
+          setShowInlineNewSub(false);
+        } else {
+          setProdCategoryId(created.id);
+          setProdSubcategoryId('');
+          setInlineCatName('');
+          setShowInlineNewCat(false);
+        }
+      }
+      setSuccessMsg(`Created ${isSub ? 'sub-category' : 'category'} "${name}"`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to create category');
+    }
+  };
+
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (!prodCategoryId && categories.length > 0) {
-      setErrorMsg('Please select a category');
+    const activeCatId = prodCategoryId || categories[0]?.id;
+    if (!activeCatId) {
+      setErrorMsg('Please select or create a category first');
       return;
     }
     try {
-      const generatedBarcode = prodBarcode.trim() || `KRN-PROD-${Math.floor(100 + Math.random() * 900)}`;
+      if (editingProduct && onUpdateProduct) {
+        await onUpdateProduct(editingProduct.id, {
+          categoryId: activeCatId,
+          subcategoryId: prodSubcategoryId || null,
+          name: prodName,
+          description: prodDesc,
+          fabric: prodFabric,
+          hsnCode: prodHsn,
+          mrp: parseFloat(prodMrp) || 0,
+          basePrice: parseFloat(prodPrice) || 0,
+          taxRate: parseFloat(prodTaxRate) || 5,
+        });
+        setShowProductModal(false);
+        setEditingProduct(null);
+        setSuccessMsg(`✓ Updated "${prodName}" successfully!`);
+        return;
+      }
+
+      const generatedBarcode = prodBarcode.trim() || `DUP-PROD-${Math.floor(100 + Math.random() * 900)}`;
+      const openingStock = Math.max(1, parseInt(prodStock, 10) || 1);
 
       const variants = prodVariantName ? [
         {
@@ -110,13 +205,15 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
           color: prodVariantColor,
           mrp: parseFloat(prodMrp) || 0,
           price: parseFloat(prodVariantPrice) || parseFloat(prodPrice) || 0,
+          currentStock: openingStock,
           isActive: true,
           displayOrder: 1,
         }
       ] : undefined;
 
       await onCreateProduct({
-        categoryId: prodCategoryId || categories[0]?.id,
+        categoryId: activeCatId,
+        subcategoryId: prodSubcategoryId || null,
         name: prodName,
         description: prodDesc,
         sku: generatedBarcode,
@@ -125,6 +222,7 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
         hsnCode: prodHsn,
         mrp: parseFloat(prodMrp) || 0,
         basePrice: parseFloat(prodPrice) || 0,
+        taxRate: parseFloat(prodTaxRate) || 5,
         variants,
         isActive: true,
       });
@@ -379,11 +477,8 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => {
-                  if (categories.length > 0 && !prodCategoryId) {
-                    setProdCategoryId(categories[0].id);
-                  }
+                  openAddProductModal();
                   handleAutoGenerateBarcode();
-                  setShowProductModal(true);
                 }}
               >
                 + Add Product
@@ -515,11 +610,23 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                             >
                               + Restock
                             </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              title="Edit Product Details & Price"
+                              onClick={() => openEditProductModal(p)}
+                            >
+                              ✏️ Edit
+                            </button>
                             {p.isActive && (
                               <button
                                 type="button"
                                 className="btn btn-danger btn-sm"
-                                onClick={() => onDeactivateProduct(p.id)}
+                                onClick={() => {
+                                  if (window.confirm(`Delete/archive "${p.name}"? Existing invoices will remain intact.`)) {
+                                    onDeactivateProduct(p.id);
+                                  }
+                                }}
                               >
                                 Delete
                               </button>
@@ -573,27 +680,100 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                 </thead>
                 <tbody>
                   {categories.map((c) => (
-                    <tr key={c.id}>
-                      <td><strong>{c.name}</strong></td>
-                      <td>{c.description || '-'}</td>
-                      <td>{c.displayOrder ?? 0}</td>
-                      <td>
-                        <span className={`badge ${c.isActive !== false ? 'badge-success' : 'badge-neutral'}`}>
-                          {c.isActive !== false ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td>
-                        {c.isActive !== false && (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => onDeactivateCategory(c.id)}
-                          >
-                            Deactivate
-                          </button>
-                        )}
-                      </td>
-                    </tr>
+                    <React.Fragment key={c.id}>
+                      <tr>
+                        <td><strong>{c.name}</strong></td>
+                        <td>{c.description || '-'}</td>
+                        <td>{c.displayOrder ?? 0}</td>
+                        <td>
+                          <span className={`badge ${c.isActive !== false ? 'badge-success' : 'badge-neutral'}`}>
+                            {c.isActive !== false ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={async () => {
+                                const subName = window.prompt(`Add sub-category under "${c.name}":`);
+                                if (!subName || !subName.trim()) return;
+                                await onCreateCategory({ parentId: c.id, name: subName.trim(), isActive: true });
+                                setSuccessMsg(`Added sub-category "${subName.trim()}"`);
+                              }}
+                            >
+                              + Sub-Cat
+                            </button>
+                            {onUpdateCategory && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={async () => {
+                                  const nextName = window.prompt('Edit category name:', c.name);
+                                  if (!nextName || nextName.trim() === c.name) return;
+                                  await onUpdateCategory(c.id, { name: nextName.trim() });
+                                  setSuccessMsg(`Renamed category to "${nextName.trim()}"`);
+                                }}
+                              >
+                                ✏️ Edit
+                              </button>
+                            )}
+                            {c.isActive !== false && (
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() => {
+                                  if (window.confirm(`Delete category "${c.name}" and its sub-categories?`)) {
+                                    onDeactivateCategory(c.id);
+                                  }
+                                }}
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {(c.subcategories || []).map((sub) => (
+                        <tr key={sub.id} style={{ background: '#f8fafc' }}>
+                          <td style={{ paddingLeft: '28px', color: '#475569' }}>↳ {sub.name}</td>
+                          <td>{sub.description || 'Sub-category'}</td>
+                          <td>{sub.displayOrder ?? 0}</td>
+                          <td>
+                            <span className="badge badge-success">Active</span>
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              {onUpdateCategory && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={async () => {
+                                    const nextName = window.prompt('Edit sub-category name:', sub.name);
+                                    if (!nextName || nextName.trim() === sub.name) return;
+                                    await onUpdateCategory(sub.id, { name: nextName.trim() });
+                                    setSuccessMsg(`Renamed sub-category to "${nextName.trim()}"`);
+                                  }}
+                                >
+                                  ✏️ Edit
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() => {
+                                  if (window.confirm(`Delete sub-category "${sub.name}"?`)) {
+                                    onDeactivateCategory(sub.id);
+                                  }
+                                }}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </React.Fragment>
                   ))}
                 </tbody>
               </table>
@@ -699,37 +879,105 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100 }}>
           <div style={{ background: 'white', padding: '1.75rem', borderRadius: '16px', width: '560px', maxWidth: '92%', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ margin: 0, color: '#0f172a' }}>Add Textile / Apparel Product</h3>
+              <h3 style={{ margin: 0, color: '#0f172a' }}>
+                {editingProduct ? `Edit Product: ${editingProduct.name}` : 'Add Textile / Apparel Product'}
+              </h3>
               <button
                 type="button"
-                onClick={() => setShowProductModal(false)}
+                onClick={() => { setShowProductModal(false); setEditingProduct(null); }}
                 style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer' }}
               >
                 ✕
               </button>
             </div>
             <form onSubmit={handleCreateProduct}>
-              <div className="form-group">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                  <label className="form-label" style={{ margin: 0 }}>Category</label>
-                  <button
-                    type="button"
-                    onClick={() => setShowCategoryModal(true)}
-                    style={{ background: 'none', border: 'none', color: '#047857', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    + New Category
-                  </button>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <label className="form-label" style={{ margin: 0 }}>Category</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowInlineNewCat((v) => !v)}
+                      style={{ background: 'none', border: 'none', color: '#047857', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      {showInlineNewCat ? 'Cancel' : '+ New Category'}
+                    </button>
+                  </div>
+                  {showInlineNewCat ? (
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="New category name..."
+                        value={inlineCatName}
+                        onChange={(e) => setInlineCatName(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => handleInlineCreateCategory(false)}
+                      >
+                        Add
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      className="form-select"
+                      value={prodCategoryId}
+                      onChange={(e) => {
+                        setProdCategoryId(e.target.value);
+                        setProdSubcategoryId('');
+                      }}
+                      required
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  )}
                 </div>
-                <select
-                  className="form-select"
-                  value={prodCategoryId}
-                  onChange={(e) => setProdCategoryId(e.target.value)}
-                  required
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
+
+                <div className="form-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <label className="form-label" style={{ margin: 0 }}>Sub-Category (Optional)</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowInlineNewSub((v) => !v)}
+                      style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      {showInlineNewSub ? 'Cancel' : '+ New Sub'}
+                    </button>
+                  </div>
+                  {showInlineNewSub ? (
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="New sub-category..."
+                        value={inlineSubName}
+                        onChange={(e) => setInlineSubName(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => handleInlineCreateCategory(true)}
+                      >
+                        Add
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      className="form-select"
+                      value={prodSubcategoryId}
+                      onChange={(e) => setProdSubcategoryId(e.target.value)}
+                    >
+                      <option value="">— None —</option>
+                      {(categories.find((c) => c.id === prodCategoryId)?.subcategories || []).map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
               </div>
 
               <div className="form-group">
@@ -770,9 +1018,9 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
                 <div className="form-group">
-                  <label className="form-label">Maximum Retail Price (MRP ₹)</label>
+                  <label className="form-label">MRP (₹)</label>
                   <input
                     type="number"
                     step="0.01"
@@ -784,7 +1032,7 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Our Selling Price (₹)</label>
+                  <label className="form-label">Selling Price (₹)</label>
                   <input
                     type="number"
                     step="0.01"
@@ -794,6 +1042,28 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                     value={prodPrice}
                     onChange={(e) => setProdPrice(e.target.value)}
                   />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">GST % &amp; Opening Stock</label>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <select className="form-select" value={prodTaxRate} onChange={(e) => setProdTaxRate(e.target.value)}>
+                      <option value="5">5%</option>
+                      <option value="12">12%</option>
+                      <option value="18">18%</option>
+                      <option value="0">0%</option>
+                    </select>
+                    {!editingProduct && (
+                      <input
+                        type="number"
+                        min="1"
+                        className="form-input"
+                        value={prodStock}
+                        onChange={(e) => setProdStock(e.target.value)}
+                        title="Opening Stock (auto-generates this many active barcodes)"
+                        placeholder="Qty"
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
 

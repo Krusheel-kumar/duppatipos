@@ -436,17 +436,30 @@ export class PosApiClient {
     return res.json();
   }
 
+  public async updateCategory(id: string, req: Partial<CategoryRequest>): Promise<ProductCategory> {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/categories/${id}`, {
+      method: 'PATCH',
+      headers: this.getHeaders(),
+      body: JSON.stringify(req),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to update category: ${res.status}`);
+    }
+    return res.json();
+  }
+
   /**
-   * Deactivate category: PATCH /api/v1/categories/{id}/deactivate
+   * Soft-delete category: DELETE /api/v1/categories/{id}
    */
   public async deactivateCategory(id: string): Promise<ProductCategory> {
-    const res = await fetch(`${this.config.baseUrl}/api/v1/categories/${id}/deactivate`, {
-      method: 'PATCH',
+    const res = await fetch(`${this.config.baseUrl}/api/v1/categories/${id}`, {
+      method: 'DELETE',
       headers: this.getHeaders(),
     });
 
     if (!res.ok) {
-      throw new Error(`Failed to deactivate category: ${res.status}`);
+      throw new Error(`Failed to delete category: ${res.status}`);
     }
 
     return res.json();
@@ -476,17 +489,30 @@ export class PosApiClient {
     return res.json();
   }
 
+  public async updateProduct(id: string, req: Partial<ProductRequest>): Promise<Product> {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/products/${id}`, {
+      method: 'PATCH',
+      headers: this.getHeaders(),
+      body: JSON.stringify(req),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to update product: ${res.status}`);
+    }
+    return res.json();
+  }
+
   /**
-   * Deactivate product: PATCH /api/v1/products/{id}/deactivate
+   * Soft-delete product: DELETE /api/v1/products/{id}
    */
   public async deactivateProduct(id: string): Promise<Product> {
-    const res = await fetch(`${this.config.baseUrl}/api/v1/products/${id}/deactivate`, {
-      method: 'PATCH',
+    const res = await fetch(`${this.config.baseUrl}/api/v1/products/${id}`, {
+      method: 'DELETE',
       headers: this.getHeaders(),
     });
 
     if (!res.ok) {
-      throw new Error(`Failed to deactivate product: ${res.status}`);
+      throw new Error(`Failed to delete product: ${res.status}`);
     }
 
     return res.json();

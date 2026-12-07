@@ -114,6 +114,7 @@ export interface Product {
   basePrice: number;
   isActive: boolean;
   category?: ProductCategory;
+  subcategory?: { id: string; parentId?: string | null; name: string };
   taxRate?: TaxRate;
   variants: ProductVariant[];
   addOns: AddOn[];
@@ -121,6 +122,7 @@ export interface Product {
 
 export interface ProductRequest {
   categoryId: string;
+  subcategoryId?: string | null;
   name: string;
   description?: string;
   sku?: string;
@@ -131,6 +133,7 @@ export interface ProductRequest {
   mrp?: number;
   imageUrl?: string;
   basePrice: number;
+  taxRate?: number;
   isActive?: boolean;
   variants?: {
     name: string;
@@ -141,6 +144,7 @@ export interface ProductRequest {
     color?: string;
     threadCount?: string;
     price: number;
+    currentStock?: number;
     isActive?: boolean;
     displayOrder?: number;
   }[];
@@ -148,6 +152,7 @@ export interface ProductRequest {
 }
 
 export interface CategoryRequest {
+  parentId?: string | null;
   name: string;
   description?: string;
   displayOrder?: number;

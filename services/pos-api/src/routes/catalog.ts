@@ -132,6 +132,54 @@ export async function catalogRoutes(app: FastifyInstance) {
     });
   });
 
+  app.patch('/api/v1/categories/:id', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = createCategorySchema.partial().extend({ isActive: z.boolean().optional() }).safeParse(request.body);
+    if (!parsed.success) return reply.status(400).send({ error: parsed.error.flatten() });
+
+    const vals: Record<string, unknown> = {};
+    if (parsed.data.name !== undefined) vals.name = parsed.data.name;
+    if (parsed.data.description !== undefined) vals.description = parsed.data.description;
+    if (parsed.data.parentId !== undefined) vals.parentId = parsed.data.parentId;
+    if (parsed.data.sortOrder !== undefined) vals.sortOrder = parsed.data.sortOrder;
+    if (parsed.data.isActive !== undefined) vals.isActive = parsed.data.isActive;
+
+    const [updated] = await db
+      .update(categories)
+      .set(vals)
+      .where(and(eq(categories.id, id), eq(categories.storeId, request.authUser!.storeId)))
+      .returning();
+
+    if (!updated) return reply.status(404).send({ error: 'Category not found' });
+    return {
+      id: updated.id,
+      parentId: updated.parentId,
+      name: updated.name,
+      description: updated.description ?? '',
+      displayOrder: updated.sortOrder,
+      isActive: updated.isActive,
+    };
+  });
+
+  app.delete('/api/v1/categories/:id', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const storeId = request.authUser!.storeId;
+    const [deleted] = await db
+      .update(categories)
+      .set({ isActive: false })
+      .where(and(eq(categories.id, id), eq(categories.storeId, storeId)))
+      .returning();
+
+    if (!deleted) return reply.status(404).send({ error: 'Category not found' });
+    // Also soft-deactivate child subcategories if this was a main category
+    await db
+      .update(categories)
+      .set({ isActive: false })
+      .where(and(eq(categories.parentId, id), eq(categories.storeId, storeId)));
+
+    return { success: true, id: deleted.id };
+  });
+
   app.get('/api/v1/products', { preHandler: [requireAuth] }, async (request) => {
     const storeId = request.authUser!.storeId;
     const query = request.query as { q?: string; barcode?: string; categoryId?: string };
@@ -393,6 +441,14 @@ export async function catalogRoutes(app: FastifyInstance) {
       .returning();
 
     if (!updated) return reply.status(404).send({ error: 'Product not found' });
+
+    if (d.basePrice !== undefined || d.mrp !== undefined) {
+      const varUpdate: Record<string, unknown> = {};
+      if (d.basePrice !== undefined) varUpdate.price = d.basePrice.toFixed(2);
+      if (d.mrp !== undefined) varUpdate.mrp = d.mrp.toFixed(2);
+      await db.update(productVariants).set(varUpdate).where(eq(productVariants.productId, id));
+    }
+
     return updated;
   });
 
