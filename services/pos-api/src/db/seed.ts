@@ -20,8 +20,8 @@ async function seed() {
     [store] = await db
       .insert(stores)
       .values({
-        name: 'DUPPATI (Krunnex Textiles)',
-        address: 'Road No. 36, Jubilee Hills, Hyderabad',
+        name: 'DUPPATI (Banjara Hills)',
+        address: 'Banjara Hills, Hyderabad',
         gstin: '36AABCU9603R1ZM',
         phone: '+91 98765 43210',
         invoicePrefix: 'INV',

@@ -32,8 +32,9 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
   const inFlight = useRef(false);
   const [method, setMethod] = useState<PaymentMethod | 'SPLIT'>('CASH');
   const [customerName, setCustomerName] = useState('');
-  const [showCustomerName, setShowCustomerName] = useState(false);
   const [phone, setPhone] = useState('');
+  const [autoPrintReceipt, setAutoPrintReceipt] = useState(true);
+  const [autoWhatsApp, setAutoWhatsApp] = useState(false);
   const [returningInfo, setReturningInfo] = useState<{ name: string; count: number } | null>(null);
   const [cash, setCash] = useState('');
   const [reference, setReference] = useState('');
@@ -142,6 +143,9 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
     setResult(saved);
     onCheckoutSuccess(saved.invoice.invoiceNumber);
     shareReceipt(saved);
+    if (autoPrintReceipt) {
+      setReceiptOpen(true);
+    }
   }
 
   const whatsapp = phone && billLink && result
@@ -149,14 +153,10 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
     : '';
 
   return (
-    <section className="register-payment-panel" aria-labelledby="register-payment-title">
+    <section className="register-payment-panel" aria-label={result ? 'Sale complete' : 'Payment'}>
       <header className="register-payment-panel-header">
-        <div>
-          <h2 id="register-payment-title" className="register-sr-only">{result ? 'Sale complete' : 'Payment'}</h2>
-          <span className="krunnex-bill-label">Bill No: </span>
-          <strong>{result ? result.invoice.invoiceNumber : 'DRAFT'}</strong>
-        </div>
-        <span className="krunnex-bill-mode-pill">Retail POS</span>
+        <h2 id="register-payment-title" className="krunnex-checkout-title">{result ? 'Sale complete' : 'Checkout'}</h2>
+        <span className="krunnex-bill-mode-pill">Bill No: <strong>{result ? result.invoice.invoiceNumber : 'DRAFT'}</strong></span>
       </header>
 
       {result ? (
@@ -179,29 +179,32 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
         </section>
       ) : (
         <form className="register-payment-body krunnex-pay-form" onSubmit={settle}>
-          {/* 1. Grouped Customer Card */}
+          {/* 1. Customer Section */}
           <div className="krunnex-pay-section">
             <div className="krunnex-pay-section-head">
-              <span>Customer</span>
-              <button
-                type="button"
-                className="krunnex-link-btn"
-                onClick={() => setShowCustomerName((v) => !v)}
-              >
-                {showCustomerName ? 'Hide name' : '+ Add name'}
-              </button>
+              <span>👤 Customer</span>
             </div>
+            <label className="krunnex-icon-input">
+              <span className="krunnex-input-icon">👤</span>
+              <input
+                aria-label="Name"
+                placeholder="Customer name (optional)"
+                value={customerName}
+                onChange={(event) => setCustomerName(event.target.value)}
+                disabled={fieldsLocked}
+              />
+            </label>
             <label className="krunnex-sr-label">
               Customer mobile (optional)
               <div className="krunnex-phone-group">
-                <span className="krunnex-phone-prefix">+91</span>
+                <span className="krunnex-phone-prefix">📞 +91</span>
                 <input
                   type="tel"
                   inputMode="numeric"
                   autoComplete="tel-national"
                   pattern="[0-9]{10}"
                   maxLength={10}
-                  placeholder="Enter 10-digit mobile"
+                  placeholder="98765 43210"
                   value={phone}
                   onChange={(event) => {
                     const digits = event.target.value.replace(/\D/g, '');
@@ -225,17 +228,6 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
                 ✓ {returningInfo.name} • {returningInfo.count} past bill{returningInfo.count === 1 ? '' : 's'}
               </div>
             )}
-            {showCustomerName && (
-              <label className="krunnex-name-field">
-                <span>Name</span>
-                <input
-                  placeholder="Customer name"
-                  value={customerName}
-                  onChange={(event) => setCustomerName(event.target.value)}
-                  disabled={fieldsLocked}
-                />
-              </label>
-            )}
           </div>
 
           {/* 2. Payment Mode Selector */}
@@ -251,7 +243,6 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
                   }} />
                   <span className="krunnex-pay-icon">{option.icon}</span>
                   <span className="krunnex-pay-label">{option.label}</span>
-                  {method === option.id && <span className="krunnex-pay-check">✓</span>}
                 </label>
               ))}
             </div>
@@ -259,8 +250,10 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
 
           {(method === 'CASH' || method === 'SPLIT') && (
             <div className="krunnex-cash-box">
-              <label className="krunnex-cash-label">
-                <span>{method === 'CASH' ? 'Cash received' : 'Cash portion'}</span>
+              <div className="krunnex-pay-section-head" style={{ textTransform: 'none', letterSpacing: 0 }}>
+                <span>{method === 'CASH' ? 'Cash Received' : 'Cash Portion'}</span>
+              </div>
+              <div className="krunnex-cash-row">
                 <div className="krunnex-currency-input">
                   <span>₹</span>
                   <input
@@ -269,7 +262,7 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
                     step="0.01"
                     inputMode="decimal"
                     aria-label={method === 'CASH' ? 'Cash received' : 'Cash portion'}
-                    placeholder={total > 0 ? total.toFixed(0) : '0'}
+                    placeholder={total > 0 ? total.toFixed(2) : '0.00'}
                     value={cash}
                     disabled={fieldsLocked}
                     onChange={(event) => {
@@ -279,20 +272,39 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
                     required
                   />
                 </div>
-              </label>
-              <div className="krunnex-tender-chips">
-                <button type="button" onClick={() => setCash(total.toFixed(2))} disabled={fieldsLocked || total <= 0}>Exact</button>
-                {[500, 1000, 2000, 5000].map((amt) => (
-                  <button key={amt} type="button" onClick={() => setCash(String(amt))} disabled={fieldsLocked || total <= 0}>
-                    ₹{amt}
+                <div className="krunnex-tender-chips">
+                  <button
+                    type="button"
+                    className={cash === total.toFixed(2) && total > 0 ? 'active' : ''}
+                    onClick={() => setCash(total.toFixed(2))}
+                    disabled={fieldsLocked || total <= 0}
+                  >
+                    Exact
                   </button>
-                ))}
+                  {[500, 2000, 5000].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      className={cash === String(amt) ? 'active' : ''}
+                      onClick={() => setCash(String(amt))}
+                      disabled={fieldsLocked || total <= 0}
+                    >
+                      ₹{amt}
+                    </button>
+                  ))}
+                </div>
               </div>
-              {method === 'CASH' && validCash && cashAmount > total && (
-                <div className="krunnex-change-pill">Change due: <strong>{currency.format(cashAmount - total)}</strong></div>
+              {method === 'CASH' && validCash && (
+                <div className="krunnex-change-banner">
+                  <span>↻ Change to Return</span>
+                  <strong>{currency.format(Math.max(0, cashAmount - total))}</strong>
+                </div>
               )}
               {method === 'SPLIT' && validSplit && (
-                <div className="krunnex-change-pill">Collect <strong>{currency.format(upiAmount)}</strong> via UPI</div>
+                <div className="krunnex-change-banner">
+                  <span>📲 Collect via UPI</span>
+                  <strong>{currency.format(upiAmount)}</strong>
+                </div>
               )}
             </div>
           )}
@@ -322,13 +334,30 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
             </div>
           )}
 
-          {/* 3. Bottom-Docked Price Summary + CTA */}
+          {/* 3. Bottom-Docked Price Summary + Purple Total Banner + Options + CTA */}
           <div className="register-payment-footer krunnex-pay-footer">
             <div className="register-inline-totals krunnex-totals-card">
-              <div><span>Subtotal ({cartItems.reduce((s, i) => s + i.quantity, 0)} Items)</span><span>{currency.format(subtotal)}</span></div>
-              <div><span>CGST + SGST</span><span>{currency.format(roundMoney(tax / 2))} + {currency.format(roundMoney(tax - roundMoney(tax / 2)))}</span></div>
-              <div className="krunnex-total-payable"><strong>Total Payable</strong><strong>{currency.format(total)}</strong></div>
+              <div><span>Items Total ({cartItems.reduce((s, i) => s + i.quantity, 0)} Items)</span><span>{currency.format(subtotal)}</span></div>
+              <div><span>CGST</span><span>{currency.format(roundMoney(tax / 2))}</span></div>
+              <div><span>SGST</span><span>{currency.format(roundMoney(tax - roundMoney(tax / 2)))}</span></div>
             </div>
+
+            <div className="krunnex-total-banner">
+              <span>TOTAL PAYABLE</span>
+              <strong>{currency.format(total)}</strong>
+            </div>
+
+            <div className="krunnex-post-sale-opts">
+              <label>
+                <input type="checkbox" checked={autoPrintReceipt} onChange={(e) => setAutoPrintReceipt(e.target.checked)} />
+                <span>🖨 Print Receipt (F12)</span>
+              </label>
+              <label>
+                <input type="checkbox" checked={autoWhatsApp} onChange={(e) => setAutoWhatsApp(e.target.checked)} />
+                <span>💬 Digital Bill (WhatsApp)</span>
+              </label>
+            </div>
+
             {error && <p className="register-payment-error" role="alert">{error}</p>}
             <button type="submit" className="register-primary krunnex-complete-sale-btn" aria-label={busy ? 'Saving invoice' : retryPending ? 'Retry saving sale' : 'Complete sale'} disabled={busy || !cartItems.length}>
               {busy ? 'Saving invoice…' : retryPending ? 'Retry saving sale' : '✓ Complete Sale (F12)'}
