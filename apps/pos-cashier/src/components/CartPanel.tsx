@@ -1,5 +1,5 @@
 import type { CartItem, CalculationResponse, Order } from '../types/pos';
-import { calculateRetailTotals } from '../utils/retailTotals';
+import { calculateRetailTotals, roundMoney } from '../utils/retailTotals';
 import { IconReceipt, IconTrash } from './icons';
 
 interface CartPanelProps {
@@ -39,10 +39,12 @@ export function CartPanel({
             <thead>
               <tr>
                 <th scope="col" style={{ width: '36px' }}>#</th>
-                <th scope="col">Item Details</th>
-                <th scope="col">Price (₹)</th>
+                <th scope="col">Item Name</th>
                 <th scope="col">Qty</th>
+                <th scope="col">Price (₹)</th>
                 <th scope="col">Discount</th>
+                <th scope="col">CGST (₹)</th>
+                <th scope="col">SGST (₹)</th>
                 <th scope="col">Total (₹)</th>
                 <th scope="col" style={{ width: '40px' }}><span className="register-sr-only">Actions</span></th>
               </tr>
@@ -52,6 +54,11 @@ export function CartPanel({
                 const mrp = item.mrp || item.selectedVariant?.mrp || item.product.mrp || item.unitPrice;
                 const discPct = mrp > item.unitPrice ? Math.round(((mrp - item.unitPrice) / mrp) * 100) : 0;
                 const skuText = item.scannedBarcode || item.selectedVariant?.sku || item.product.sku || '';
+                const taxPct = item.product.taxRate?.ratePercent ?? 0;
+                const lineTax = roundMoney(item.lineTotal * (taxPct / 100));
+                const cgst = roundMoney(lineTax / 2);
+                const sgst = roundMoney(lineTax - cgst);
+                const rowGrandTotal = roundMoney(item.lineTotal + lineTax);
                 return (
                   <tr
                     key={item.id}
@@ -74,7 +81,6 @@ export function CartPanel({
                         </div>
                       </div>
                     </td>
-                    <td className="krunnex-price-cell">{item.unitPrice.toFixed(2)}</td>
                     <td>
                       <div className="register-quantity">
                         {!locked && (
@@ -86,6 +92,7 @@ export function CartPanel({
                         )}
                       </div>
                     </td>
+                    <td className="krunnex-price-cell">{item.unitPrice.toFixed(2)}</td>
                     <td>
                       {discPct > 0 ? (
                         <span className="krunnex-discount-pill">{discPct}%</span>
@@ -93,7 +100,13 @@ export function CartPanel({
                         <span style={{ color: '#94a3b8' }}>—</span>
                       )}
                     </td>
-                    <td><strong>{item.lineTotal.toFixed(2)}</strong></td>
+                    <td className="krunnex-tax-cell">
+                      {cgst.toFixed(2)}{taxPct > 0 ? <small> ({taxPct / 2}%)</small> : null}
+                    </td>
+                    <td className="krunnex-tax-cell">
+                      {sgst.toFixed(2)}{taxPct > 0 ? <small> ({taxPct / 2}%)</small> : null}
+                    </td>
+                    <td><strong>{rowGrandTotal.toFixed(2)}</strong></td>
                     <td>
                       {!locked && (
                         <button type="button" className="register-remove-item" onClick={() => onRemoveItem(item.id)} aria-label={`Remove ${item.product.name}`}>

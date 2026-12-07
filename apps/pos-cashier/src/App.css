@@ -7790,3 +7790,92 @@ body, .pos-app-layout {
   flex-direction: column;
   gap: 11px;
 }
+
+/* --- Full-Width Traditional Horizontal Billing + Bottom Checkout Dock --- */
+.pos-app-layout .pos-ref-main-container {
+  flex-direction: column !important;
+  overflow-y: auto !important;
+}
+
+.register-workspace.krunnex-billing-workspace {
+  flex: 1 1 auto !important;
+  min-height: 300px !important;
+  padding: 12px 16px 8px !important;
+  gap: 8px !important;
+}
+
+.krunnex-billing-table-card {
+  min-height: 190px !important;
+}
+
+.krunnex-tax-cell {
+  font-size: 0.8rem;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.krunnex-tax-cell small {
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
+.register-payment-column {
+  width: 100% !important;
+  flex: none !important;
+  padding: 0 16px 12px !important;
+  background: #f5f6fa !important;
+  border-left: none !important;
+}
+
+.register-payment-panel {
+  height: auto !important;
+}
+
+.register-payment-panel-header {
+  padding: 8px 14px !important;
+}
+
+.register-payment-body.krunnex-pay-form {
+  display: grid !important;
+  grid-template-columns: 1.5fr 1fr !important;
+  gap: 14px !important;
+  align-items: start !important;
+  padding: 10px 14px !important;
+}
+
+.krunnex-pay-top {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 10px !important;
+  align-items: start !important;
+}
+
+.krunnex-pay-top .krunnex-extra-row {
+  grid-column: 1 / -1;
+}
+
+.krunnex-pay-footer {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  border-top: none !important;
+  border-left: 1px solid #e2e8f0 !important;
+  padding-left: 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+@media (max-width: 1024px) {
+  .register-payment-body.krunnex-pay-form {
+    grid-template-columns: 1fr !important;
+  }
+  .krunnex-pay-top {
+    grid-template-columns: 1fr !important;
+  }
+  .krunnex-pay-footer {
+    border-left: none !important;
+    padding-left: 0 !important;
+    border-top: 1px solid #e2e8f0 !important;
+    padding-top: 10px !important;
+  }
+}
