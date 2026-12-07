@@ -14,6 +14,20 @@ export async function buildApp() {
     logger: env.NODE_ENV !== 'test',
   });
 
+  // Allow empty JSON bodies (e.g. DELETE requests sent with Content-Type: application/json)
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+    const str = typeof body === 'string' ? body.trim() : '';
+    if (!str) {
+      done(null, undefined);
+      return;
+    }
+    try {
+      done(null, JSON.parse(str));
+    } catch (err) {
+      done(err as Error, undefined);
+    }
+  });
+
   const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
   await app.register(cors, {
     origin: allowedOrigins.includes('*') ? true : allowedOrigins,

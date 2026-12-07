@@ -70,11 +70,14 @@ export class PosApiClient {
     return { ...this.config };
   }
 
-  private getHeaders(): HeadersInit {
+  private getHeaders(includeJsonContentType = true): HeadersInit {
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
       'Accept': 'application/json',
     };
+
+    if (includeJsonContentType) {
+      headers['Content-Type'] = 'application/json';
+    }
 
     if (this.config.tenantId) {
       headers['X-Tenant-ID'] = this.config.tenantId;
@@ -455,7 +458,7 @@ export class PosApiClient {
   public async deactivateCategory(id: string): Promise<ProductCategory> {
     const res = await fetch(`${this.config.baseUrl}/api/v1/categories/${id}`, {
       method: 'DELETE',
-      headers: this.getHeaders(),
+      headers: this.getHeaders(false),
     });
 
     if (!res.ok) {
@@ -509,7 +512,7 @@ export class PosApiClient {
   public async deactivateProduct(id: string): Promise<Product> {
     const res = await fetch(`${this.config.baseUrl}/api/v1/products/${id}`, {
       method: 'DELETE',
-      headers: this.getHeaders(),
+      headers: this.getHeaders(false),
     });
 
     if (!res.ok) {
@@ -1088,7 +1091,7 @@ export class PosApiClient {
   public async deleteHeldBill(id: string) {
     const res = await fetch(`${this.config.baseUrl}/api/v1/held-bills/${id}`, {
       method: 'DELETE',
-      headers: this.getHeaders(),
+      headers: this.getHeaders(false),
     });
     if (!res.ok) throw new Error(`Failed to delete held bill (${res.status})`);
     return res.json();
