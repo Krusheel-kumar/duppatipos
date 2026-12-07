@@ -17,6 +17,8 @@ export async function buildApp() {
   const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
   await app.register(cors, {
     origin: allowedOrigins.includes('*') ? true : allowedOrigins,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Tenant-ID'],
     credentials: true,
   });
 

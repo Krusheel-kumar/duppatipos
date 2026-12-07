@@ -52,44 +52,33 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
     }
   });
 
-  // Load initial outlets
+  // Load store profile (replaces legacy restaurant /outlets call)
   useEffect(() => {
     let isMounted = true;
-    const loadOutlets = async () => {
+    const loadStore = async () => {
+      if (!posApiClient.getToken()) return;
       try {
-        const outletList = await posApiClient.getOutlets();
-        if (isMounted) {
-          setOutlets(outletList);
-          if (outletList.length > 0) {
-            const currentOutlet = posApiClient.getConfig().outletId;
-            const defaultOutlet = outletList.find((o) => o.id === currentOutlet) || outletList[0];
-            setSelectedOutletId(defaultOutlet.id);
-          }
+        const store = await posApiClient.getStore();
+        if (isMounted && store?.id) {
+          setOutlets([{ id: store.id, name: store.name }]);
+          setSelectedOutletId(store.id);
         }
-      } catch (err: unknown) {
-        if (isMounted) {
-          // If outlets endpoint fails or returns error, fallback to configured outlet
-          const currentOutlet = posApiClient.getConfig().outletId;
-          if (currentOutlet) {
-            setSelectedOutletId(currentOutlet);
-          }
-          console.warn('Failed to load outlets list:', err);
-        }
+      } catch {
+        // ignore if unauthenticated
       }
     };
-
-    loadOutlets();
+    loadStore();
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // Fetch all admin data for current outlet with offline fallback
+  // Fetch all admin data for current store with offline fallback
   const loadAdminData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [cats, prods, adds] = await Promise.all([
+      const [cats, prods] = await Promise.all([
         posApiClient.getCategories().catch(() => {
           const stored = localStorage.getItem('krunnex_admin_categories');
           return stored ? JSON.parse(stored) : MOCK_CATEGORIES;
@@ -98,20 +87,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
           const stored = localStorage.getItem('krunnex_admin_products');
           return stored ? JSON.parse(stored) : MOCK_PRODUCTS;
         }),
-        posApiClient.getAddOns().catch(() => [] as AddOn[]),
       ]);
       setCategories(cats);
       setProducts(prods);
-      setAddOns(adds);
-
-      if (selectedOutletId) {
-        const [ordList, billList] = await Promise.all([
-          posApiClient.getOutletOrders(selectedOutletId).catch(() => [] as Order[]),
-          posApiClient.getOutletBills(selectedOutletId).catch(() => [] as Bill[]),
-        ]);
-        setOrders(ordList);
-        setBills(billList);
-      }
+      setAddOns([]);
+      setOrders([]);
+      setBills([]);
     } catch {
       // Graceful offline fallback
       const storedProds = localStorage.getItem('krunnex_admin_products');
