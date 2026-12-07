@@ -52,8 +52,10 @@ export class PosApiClient {
   private config: PosApiConfig;
 
   constructor(config?: Partial<PosApiConfig>) {
+    const rawBaseUrl = (config?.baseUrl || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim().replace(/\/+$/, '');
+    const normalizedBaseUrl = /^https?:\/\//i.test(rawBaseUrl) ? rawBaseUrl : `https://${rawBaseUrl}`;
     this.config = {
-      baseUrl: config?.baseUrl || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080',
+      baseUrl: normalizedBaseUrl,
       tenantId: config?.tenantId || import.meta.env.VITE_TENANT_ID || '11111111-1111-1111-1111-111111111111',
       outletId: config?.outletId || import.meta.env.VITE_OUTLET_ID || '22222222-2222-2222-2222-222222222222',
       authHeader: config?.authHeader || import.meta.env.VITE_AUTH_HEADER || 'Basic YWRtaW5Aa3J1bm5leC5jb206cGFzc3dvcmQxMjM=',
