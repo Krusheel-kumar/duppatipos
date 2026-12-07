@@ -7726,3 +7726,34 @@ body, .pos-app-layout {
   margin: 0 !important;
   font-size: 0.78rem !important;
 }
+
+/* --- Eliminate Middle Dead Space & Cohesive Card Framing --- */
+.register-payment-column {
+  background: #f5f6fa !important;
+  border-left: none !important;
+  padding: 12px 12px 12px 0 !important;
+}
+
+.register-payment-panel {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 12px !important;
+  height: auto !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.register-payment-body.krunnex-pay-form {
+  flex: 0 0 auto !important;
+  gap: 10px !important;
+}
+
+.krunnex-extra-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.krunnex-pay-footer {
+  margin-top: 2px !important;
+  padding-top: 10px !important;
+}

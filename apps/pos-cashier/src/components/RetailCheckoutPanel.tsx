@@ -35,6 +35,8 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
   const [phone, setPhone] = useState('');
   const [autoPrintReceipt, setAutoPrintReceipt] = useState(true);
   const [autoWhatsApp, setAutoWhatsApp] = useState(false);
+  const [billDiscount, setBillDiscount] = useState('');
+  const [billNote, setBillNote] = useState('');
   const [returningInfo, setReturningInfo] = useState<{ name: string; count: number } | null>(null);
   const [cash, setCash] = useState('');
   const [reference, setReference] = useState('');
@@ -48,7 +50,9 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
   const [billLink, setBillLink] = useState('');
   const [qr, setQr] = useState('');
 
-  const { subtotal, taxAmount: tax, totalAmount: total } = calculateRetailTotals(cartItems);
+  const { subtotal, taxAmount: tax, totalAmount: rawTotal } = calculateRetailTotals(cartItems);
+  const discountVal = Math.max(0, Math.min(rawTotal, Number(billDiscount) || 0));
+  const total = roundMoney(Math.max(0, rawTotal - discountVal));
   const confirmedTotal = useRef<number | null>(null);
   const cashAmount = Number(cash);
   const upiAmount = roundMoney(total - cashAmount);
@@ -120,6 +124,7 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
         requestId: requestId.current,
         customerName: customerName.trim() || undefined,
         customerPhone: phone || undefined,
+        ...(discountVal > 0 ? { discountAmount: discountVal } : {}),
         items: cartItems.map((item) => ({
           productId: item.product.id,
           variantId: item.selectedVariant?.id ?? null,
@@ -334,10 +339,37 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
             </div>
           )}
 
-          {/* 3. Bottom-Docked Price Summary + Purple Total Banner + Options + CTA */}
+          {/* 3. Compact Discount & Bill Note Row */}
+          <div className="krunnex-extra-row">
+            <label className="krunnex-icon-input" style={{ flex: '0 0 135px' }}>
+              <span className="krunnex-input-icon">🏷 ₹</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                placeholder="Discount"
+                value={billDiscount}
+                onChange={(e) => setBillDiscount(e.target.value)}
+                disabled={fieldsLocked}
+              />
+            </label>
+            <label className="krunnex-icon-input" style={{ flex: 1 }}>
+              <span className="krunnex-input-icon">📝</span>
+              <input
+                type="text"
+                placeholder="Bill note (e.g. Alteration, Gift)"
+                value={billNote}
+                onChange={(e) => setBillNote(e.target.value)}
+                disabled={fieldsLocked}
+              />
+            </label>
+          </div>
+
+          {/* 4. Price Summary + Purple Total Banner + Options + CTA */}
           <div className="register-payment-footer krunnex-pay-footer">
             <div className="register-inline-totals krunnex-totals-card">
               <div><span>Items Total ({cartItems.reduce((s, i) => s + i.quantity, 0)} Items)</span><span>{currency.format(subtotal)}</span></div>
+              {discountVal > 0 && <div><span>Discount</span><span style={{ color: '#15803d' }}>−{currency.format(discountVal)}</span></div>}
               <div><span>CGST</span><span>{currency.format(roundMoney(tax / 2))}</span></div>
               <div><span>SGST</span><span>{currency.format(roundMoney(tax - roundMoney(tax / 2)))}</span></div>
             </div>
