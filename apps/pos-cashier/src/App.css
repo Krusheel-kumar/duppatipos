@@ -7879,3 +7879,15 @@ body, .pos-app-layout {
     padding-top: 10px !important;
   }
 }
+
+/* --- Balanced 3-Column Checkout Dock + True Bottom Shortcut Bar --- */
+.krunnex-dock-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.krunnex-bottom-bar-dock {
+  margin: 0 16px 10px !important;
+  border-radius: 10px !important;
+}

@@ -1459,23 +1459,6 @@ export function App() {
                 backendCalculation={backendCalculation}
                 onOpenCheckout={() => void handleOpenCheckout()}
               />
-
-              {/* Bottom Dark-Navy Shortcut & Live Summary Bar */}
-              <footer className="krunnex-bottom-bar" aria-label="Billing shortcuts and summary">
-                <div className="krunnex-bottom-actions">
-                  <button type="button" disabled={retailLocked || !cartItems.length} onClick={handleNewOrder}>🗑 Clear (Del)</button>
-                  <button type="button" disabled={retailLocked} onClick={() => setIsReturnsModalOpen(true)}>↩ Return (F10)</button>
-                  <button type="button" onClick={() => setIsDailyReportOpen(true)}>📊 Daily Z-Report</button>
-                  <button type="button" onClick={() => setIsPrinterModalOpen(true)}>🖨 Printer</button>
-                </div>
-                <div className="krunnex-bottom-stats">
-                  <span>Items: <strong>{cartItems.length}</strong></span>
-                  <span>|</span>
-                  <span>Qty: <strong>{cartItems.reduce((s, i) => s + i.quantity, 0)}</strong></span>
-                  <span>|</span>
-                  <span>Amount: <strong>₹{cartItems.reduce((s, i) => s + i.lineTotal, 0).toFixed(2)}</strong></span>
-                </div>
-              </footer>
             </main>
 
         </>
@@ -1493,6 +1476,23 @@ export function App() {
           onNextSale={handleNewOrder}
         />
       </aside>
+      {activeNav === 'new-order' && orderType !== 'DINE_IN' && (
+        <footer className="krunnex-bottom-bar krunnex-bottom-bar-dock" aria-label="Billing shortcuts and summary">
+          <div className="krunnex-bottom-actions">
+            <button type="button" disabled={retailLocked || !cartItems.length} onClick={handleNewOrder}>🗑 Clear (Del)</button>
+            <button type="button" disabled={retailLocked} onClick={() => setIsReturnsModalOpen(true)}>↩ Return (F10)</button>
+            <button type="button" onClick={() => setIsDailyReportOpen(true)}>📊 Daily Z-Report</button>
+            <button type="button" onClick={() => setIsPrinterModalOpen(true)}>🖨 Printer</button>
+          </div>
+          <div className="krunnex-bottom-stats">
+            <span>Items: <strong>{cartItems.length}</strong></span>
+            <span>|</span>
+            <span>Qty: <strong>{cartItems.reduce((s, i) => s + i.quantity, 0)}</strong></span>
+            <span>|</span>
+            <span>Subtotal: <strong>₹{cartItems.reduce((s, i) => s + i.lineTotal, 0).toFixed(2)}</strong></span>
+          </div>
+        </footer>
+      )}
     </div>
 
       {(apiError || orderSuccessMessage || (catalogError && products.length > 0)) && (
