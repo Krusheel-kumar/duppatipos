@@ -1,11 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "[ -d apps/pos-cashier ] && (npm run build --prefix apps/pos-cashier && cp -r apps/pos-cashier/dist ./dist) || npm run build",
+  "installCommand": "npm install --prefix apps/pos-cashier",
+  "buildCommand": "npm run build --prefix apps/pos-cashier && cp -r apps/pos-cashier/dist ./dist",
   "outputDirectory": "dist",
   "framework": "vite",
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ]
