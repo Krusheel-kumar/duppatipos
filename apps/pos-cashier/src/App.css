@@ -7140,3 +7140,220 @@ body, .pos-app-layout {
   font-size: 0.82rem;
   color: #cbd5e1;
 }
+
+/* --- Enterprise Right-Side Payment Panel Polish --- */
+.register-payment-column {
+  background: #ffffff;
+  border-left: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+}
+
+.register-payment-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.register-payment-panel-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.krunnex-bill-label {
+  font-size: 0.82rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.krunnex-pay-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px !important;
+  flex: 1;
+}
+
+.krunnex-pay-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.krunnex-pay-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.krunnex-link-btn {
+  background: none;
+  border: none;
+  color: #6d28d9;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  text-transform: none;
+}
+
+.krunnex-sr-label {
+  font-size: 0;
+  margin: 0;
+}
+
+.krunnex-phone-group,
+.krunnex-currency-input {
+  display: flex;
+  align-items: center;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.krunnex-phone-group:focus-within,
+.krunnex-currency-input:focus-within {
+  border-color: #6d28d9;
+  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.1);
+}
+
+.krunnex-phone-prefix,
+.krunnex-currency-input > span {
+  padding: 9px 11px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.84rem;
+  font-weight: 700;
+  border-right: 1px solid #e2e8f0;
+}
+
+.krunnex-phone-group input,
+.krunnex-currency-input input {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 9px 11px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  width: 100%;
+  background: transparent;
+}
+
+.krunnex-returning-pill {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.krunnex-name-field,
+.krunnex-cash-label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.krunnex-name-field input,
+.krunnex-text-input {
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 0.86rem;
+  outline: none;
+}
+
+.krunnex-name-field input:focus,
+.krunnex-text-input:focus {
+  border-color: #6d28d9;
+}
+
+.krunnex-pay-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.krunnex-pay-fieldset legend {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 8px;
+}
+
+.krunnex-cash-box,
+.krunnex-ref-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.krunnex-tender-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.krunnex-tender-chips button {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+}
+
+.krunnex-tender-chips button:hover:not(:disabled) {
+  border-color: #6d28d9;
+  color: #6d28d9;
+  background: #f5f3ff;
+}
+
+.krunnex-change-pill {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.82rem;
+}
+
+.krunnex-confirm-check {
+  font-size: 0.78rem;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.krunnex-pay-footer {
+  margin-top: auto !important;
+  padding-top: 12px !important;
+  border-top: 1px solid #f1f5f9 !important;
+  position: static !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  margin-bottom: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-bottom: 0 !important;
+}

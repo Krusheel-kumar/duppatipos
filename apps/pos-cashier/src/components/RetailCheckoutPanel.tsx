@@ -32,6 +32,7 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
   const inFlight = useRef(false);
   const [method, setMethod] = useState<PaymentMethod | 'SPLIT'>('CASH');
   const [customerName, setCustomerName] = useState('');
+  const [showCustomerName, setShowCustomerName] = useState(false);
   const [phone, setPhone] = useState('');
   const [returningInfo, setReturningInfo] = useState<{ name: string; count: number } | null>(null);
   const [cash, setCash] = useState('');
@@ -177,33 +178,75 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
           />
         </section>
       ) : (
-        <form className="register-payment-body" onSubmit={settle}>
-          <label>
-            Customer mobile (optional)
-            <div className="register-mobile-field">
-              <span>+91</span>
-              <input type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[0-9]{10}"
-                maxLength={10} value={phone} onChange={(event) => {
-                  const digits = event.target.value.replace(/\D/g, '');
-                  setPhone(digits);
-                  setReturningInfo(null);
-                  if (digits.length === 10 && posApiClient.getToken()) {
-                    posApiClient.lookupCustomer(digits).then((res) => {
-                      if (res.found && res.customer) {
-                        setReturningInfo({ name: res.customer.name, count: res.recentInvoices?.length ?? 0 });
-                        if (!customerName.trim()) setCustomerName(res.customer.name);
-                      }
-                    }).catch(() => {});
-                  }
-                }} disabled={fieldsLocked} />
+        <form className="register-payment-body krunnex-pay-form" onSubmit={settle}>
+          {/* 1. Grouped Customer Card */}
+          <div className="krunnex-pay-section">
+            <div className="krunnex-pay-section-head">
+              <span>Customer</span>
+              <button
+                type="button"
+                className="krunnex-link-btn"
+                onClick={() => setShowCustomerName((v) => !v)}
+              >
+                {showCustomerName ? 'Hide name' : '+ Add name'}
+              </button>
             </div>
+            <label className="krunnex-sr-label">
+              Customer mobile (optional)
+              <div className="krunnex-phone-group">
+                <span className="krunnex-phone-prefix">+91</span>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  placeholder="Enter 10-digit mobile"
+                  value={phone}
+                  onChange={(event) => {
+                    const digits = event.target.value.replace(/\D/g, '');
+                    setPhone(digits);
+                    setReturningInfo(null);
+                    if (digits.length === 10 && posApiClient.getToken()) {
+                      posApiClient.lookupCustomer(digits).then((res) => {
+                        if (res.found && res.customer) {
+                          setReturningInfo({ name: res.customer.name, count: res.recentInvoices?.length ?? 0 });
+                          if (!customerName.trim()) setCustomerName(res.customer.name);
+                        }
+                      }).catch(() => {});
+                    }
+                  }}
+                  disabled={fieldsLocked}
+                />
+              </div>
+            </label>
             {returningInfo && (
-              <div style={{ fontSize: '0.76rem', color: '#047857', fontWeight: 700, marginTop: '4px' }}>
-                ✓ Returning Guest: {returningInfo.name} ({returningInfo.count} recent bill{returningInfo.count === 1 ? '' : 's'})
+              <div className="krunnex-returning-pill">
+                ✓ {returningInfo.name} • {returningInfo.count} past bill{returningInfo.count === 1 ? '' : 's'}
               </div>
             )}
-          </label>
-          <fieldset disabled={fieldsLocked}>
+            {showCustomerName && (
+              <label className="krunnex-name-field">
+                <span>Name</span>
+                <input
+                  placeholder="Customer name"
+                  value={customerName}
+                  onChange={(event) => setCustomerName(event.target.value)}
+                  disabled={fieldsLocked}
+                />
+              </label>
+            )}
+          </div>
+
+          {/* 2. Totals Summary Card */}
+          <div className="register-inline-totals krunnex-totals-card">
+            <div><span>Subtotal ({cartItems.reduce((s, i) => s + i.quantity, 0)} Items)</span><span>{currency.format(subtotal)}</span></div>
+            <div><span>CGST + SGST</span><span>{currency.format(roundMoney(tax / 2))} + {currency.format(roundMoney(tax - roundMoney(tax / 2)))}</span></div>
+            <div className="krunnex-total-payable"><strong>Total Payable</strong><strong>{currency.format(total)}</strong></div>
+          </div>
+
+          {/* 3. Payment Mode Selector */}
+          <fieldset disabled={fieldsLocked} className="krunnex-pay-fieldset">
             <legend>Payment Mode</legend>
             <div className="register-payment-methods krunnex-payment-cards">
               {paymentOptions.map((option) => (
@@ -220,43 +263,80 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
               ))}
             </div>
           </fieldset>
+
           {(method === 'CASH' || method === 'SPLIT') && (
-            <label>
-              {method === 'CASH' ? 'Cash received' : 'Cash portion'}
-              <input type="number" min="0" step="0.01" inputMode="decimal" value={cash} disabled={fieldsLocked} onChange={(event) => {
-                setCash(event.target.value);
-                setConfirmed(false);
-              }} required />
-            </label>
+            <div className="krunnex-cash-box">
+              <label className="krunnex-cash-label">
+                <span>{method === 'CASH' ? 'Cash received' : 'Cash portion'}</span>
+                <div className="krunnex-currency-input">
+                  <span>₹</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    aria-label={method === 'CASH' ? 'Cash received' : 'Cash portion'}
+                    placeholder={total > 0 ? total.toFixed(0) : '0'}
+                    value={cash}
+                    disabled={fieldsLocked}
+                    onChange={(event) => {
+                      setCash(event.target.value);
+                      setConfirmed(false);
+                    }}
+                    required
+                  />
+                </div>
+              </label>
+              {total > 0 && (
+                <div className="krunnex-tender-chips">
+                  <button type="button" onClick={() => setCash(total.toFixed(2))} disabled={fieldsLocked}>Exact</button>
+                  {[500, 1000, 2000, 5000].map((amt) => (
+                    <button key={amt} type="button" onClick={() => setCash(String(amt))} disabled={fieldsLocked}>
+                      ₹{amt}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {method === 'CASH' && validCash && cashAmount > total && (
+                <div className="krunnex-change-pill">Change due: <strong>{currency.format(cashAmount - total)}</strong></div>
+              )}
+              {method === 'SPLIT' && validSplit && (
+                <div className="krunnex-change-pill">Collect <strong>{currency.format(upiAmount)}</strong> via UPI</div>
+              )}
+            </div>
           )}
-          {method === 'CASH' && validCash && <p>Change due {currency.format(cashAmount - total)}</p>}
-          {method === 'SPLIT' && validSplit && <p>Collect {currency.format(upiAmount)} via UPI.</p>}
+
           {needsConfirmation && (
-            <>
-              <label>
-                Payment reference (optional)
-                <input value={reference} onChange={(event) => setReference(event.target.value)} disabled={fieldsLocked} />
+            <div className="krunnex-ref-box">
+              <label className="krunnex-cash-label">
+                <span>Payment reference (optional)</span>
+                <input
+                  className="krunnex-text-input"
+                  placeholder={method === 'UPI' ? 'UPI Ref / UTR' : 'Card Auth Code'}
+                  value={reference}
+                  onChange={(event) => setReference(event.target.value)}
+                  disabled={fieldsLocked}
+                />
               </label>
-              <label className="register-payment-confirm">
-                <input type="checkbox" checked={confirmed && confirmedTotal.current === total} onChange={(event) => { confirmedTotal.current = total; setConfirmed(event.target.checked); }} disabled={fieldsLocked} required />
-                Payment received on the store’s {method === 'CARD' ? 'card terminal' : 'UPI account'}
+              <label className="register-payment-confirm krunnex-confirm-check">
+                <input
+                  type="checkbox"
+                  checked={confirmed && confirmedTotal.current === total}
+                  onChange={(event) => { confirmedTotal.current = total; setConfirmed(event.target.checked); }}
+                  disabled={fieldsLocked}
+                  required
+                />
+                <span>Payment received on the store’s {method === 'CARD' ? 'card terminal' : 'UPI account'}</span>
               </label>
-            </>
+            </div>
           )}
-          <details>
-            <summary>Customer name (optional)</summary>
-            <label>Name<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} disabled={fieldsLocked} /></label>
-          </details>
-          <div className="register-payment-footer">
-          <div className="register-inline-totals krunnex-totals-card">
-            <div><span>Subtotal ({cartItems.reduce((s, i) => s + i.quantity, 0)} Items)</span><span>{currency.format(subtotal)}</span></div>
-            <div><span>CGST + SGST</span><span>{currency.format(roundMoney(tax / 2))} + {currency.format(roundMoney(tax - roundMoney(tax / 2)))}</span></div>
-            <div className="krunnex-total-payable"><strong>Total Payable</strong><strong>{currency.format(total)}</strong></div>
-          </div>
-          {error && <p className="register-payment-error" role="alert">{error}</p>}
-          <button type="submit" className="register-primary krunnex-complete-sale-btn" aria-label={busy ? 'Saving invoice' : retryPending ? 'Retry saving sale' : 'Complete sale'} disabled={busy || !cartItems.length}>
-            {busy ? 'Saving invoice…' : retryPending ? 'Retry saving sale' : '✓ Complete Sale (F12)'}
-          </button>
+
+          {/* 4. Pinned Bottom CTA */}
+          <div className="register-payment-footer krunnex-pay-footer">
+            {error && <p className="register-payment-error" role="alert">{error}</p>}
+            <button type="submit" className="register-primary krunnex-complete-sale-btn" aria-label={busy ? 'Saving invoice' : retryPending ? 'Retry saving sale' : 'Complete sale'} disabled={busy || !cartItems.length}>
+              {busy ? 'Saving invoice…' : retryPending ? 'Retry saving sale' : '✓ Complete Sale (F12)'}
+            </button>
           </div>
         </form>
       )}
