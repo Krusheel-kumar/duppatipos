@@ -890,6 +890,11 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                 ✕
               </button>
             </div>
+            {errorMsg && (
+              <div style={{ background: '#fef2f2', color: '#b91c1c', padding: '8px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '12px' }}>
+                {errorMsg}
+              </div>
+            )}
             <form onSubmit={handleCreateProduct}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div className="form-group">

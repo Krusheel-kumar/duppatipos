@@ -119,95 +119,115 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
 
   // Handlers for menu management
   const handleCreateCategory = async (req: CategoryRequest): Promise<ProductCategory> => {
-    let created: ProductCategory;
-    try {
-      created = await posApiClient.createCategory(req);
-    } catch {
-      // Offline fallback: save locally
-      created = {
-        id: `cat-local-${Date.now()}`,
-        parentId: req.parentId ?? null,
-        name: req.name,
-        description: req.description,
-        isActive: true,
-      };
-      const updated = [...categories, created];
-      setCategories(updated);
-      localStorage.setItem('krunnex_admin_categories', JSON.stringify(updated));
+    if (posApiClient.getToken()) {
+      const created = await posApiClient.createCategory(req);
+      await loadAdminData();
+      return created;
     }
-    await loadAdminData();
+
+    // Offline demo fallback (only when not signed in to API)
+    const created: ProductCategory = {
+      id: `cat-local-${Date.now()}`,
+      parentId: req.parentId ?? null,
+      name: req.name,
+      description: req.description,
+      isActive: true,
+      subcategories: [],
+    };
+    const updated = req.parentId
+      ? categories.map((c) =>
+          c.id === req.parentId
+            ? { ...c, subcategories: [...(c.subcategories || []), created] }
+            : c
+        )
+      : [...categories, created];
+    setCategories(updated);
+    localStorage.setItem('krunnex_admin_categories', JSON.stringify(updated));
     return created;
   };
 
   const handleUpdateCategory = async (id: string, req: Partial<CategoryRequest>) => {
+    if (!posApiClient.getToken()) {
+      throw new Error('Sign in as Admin (admin@krunnex.com) to edit categories.');
+    }
     await posApiClient.updateCategory(id, req);
     await loadAdminData();
   };
 
   const handleDeactivateCategory = async (id: string) => {
-    try {
+    if (posApiClient.getToken()) {
       await posApiClient.deactivateCategory(id);
-    } catch {
-      const updated = categories.filter((c) => c.id !== id);
-      setCategories(updated);
-      localStorage.setItem('krunnex_admin_categories', JSON.stringify(updated));
+      await loadAdminData();
+      return;
     }
-    await loadAdminData();
+    const updated = categories
+      .filter((c) => c.id !== id)
+      .map((c) => ({
+        ...c,
+        subcategories: (c.subcategories || []).filter((s) => s.id !== id),
+      }));
+    setCategories(updated);
+    localStorage.setItem('krunnex_admin_categories', JSON.stringify(updated));
   };
 
   const handleCreateProduct = async (req: ProductRequest) => {
-    try {
+    if (posApiClient.getToken()) {
       await posApiClient.createProduct(req);
-    } catch {
-      // Offline fallback: create product locally
-      const cat = categories.find((c) => c.id === req.categoryId);
-      const newProd: Product = {
-        id: `prod-local-${Date.now()}`,
-        name: req.name,
-        description: req.description,
-        sku: req.sku,
-        barcode: req.barcode || req.sku,
-        fabric: req.fabric,
-        hsnCode: req.hsnCode,
-        mrp: req.mrp,
-        basePrice: req.basePrice,
-        isActive: true,
-        category: cat,
-        variants: req.variants?.map((v, i) => ({
-          id: `var-local-${Date.now()}-${i}`,
-          name: v.name,
-          sizeLabel: v.sizeLabel,
-          sku: v.sku || req.sku,
-          barcode: v.barcode || v.sku || req.sku,
-          mrp: v.mrp || req.mrp,
-          color: v.color,
-          threadCount: v.threadCount,
-          price: v.price,
-          isActive: true,
-        })) || [],
-        addOns: [],
-      };
-      const updated = [newProd, ...products];
-      setProducts(updated);
-      localStorage.setItem('krunnex_admin_products', JSON.stringify(updated));
+      await loadAdminData();
+      return;
     }
-    await loadAdminData();
+
+    // Offline demo fallback (only when not signed in to API)
+    const cat = categories.find((c) => c.id === req.categoryId);
+    const newProd: Product = {
+      id: `prod-local-${Date.now()}`,
+      name: req.name,
+      description: req.description,
+      sku: req.sku,
+      barcode: req.barcode || req.sku,
+      fabric: req.fabric,
+      hsnCode: req.hsnCode,
+      mrp: req.mrp,
+      basePrice: req.basePrice,
+      isActive: true,
+      category: cat,
+      variants: req.variants?.map((v, i) => ({
+        id: `var-local-${Date.now()}-${i}`,
+        name: v.name,
+        sizeLabel: v.sizeLabel,
+        sku: v.sku || req.sku,
+        barcode: v.barcode || v.sku || req.sku,
+        mrp: v.mrp || req.mrp,
+        color: v.color,
+        threadCount: v.threadCount,
+        price: v.price,
+        currentStock: v.currentStock ?? 1,
+        isActive: true,
+      })) || [],
+      addOns: [],
+    };
+    const updated = [newProd, ...products];
+    setProducts(updated);
+    localStorage.setItem('krunnex_admin_products', JSON.stringify(updated));
   };
 
   const handleUpdateProduct = async (id: string, req: Partial<ProductRequest>) => {
+    if (!posApiClient.getToken()) {
+      throw new Error('Sign in as Admin (admin@krunnex.com) to edit products.');
+    }
     await posApiClient.updateProduct(id, req);
     await loadAdminData();
   };
 
   const handleDeactivateProduct = async (id: string) => {
-    try {
+    if (posApiClient.getToken()) {
       await posApiClient.deactivateProduct(id);
-    } catch {
-      const updated = products.filter((p) => p.id !== id);
-      setProducts(updated);
-      localStorage.setItem('krunnex_admin_products', JSON.stringify(updated));
+      await loadAdminData();
+      return;
     }
-    await loadAdminData();
+    const updated = products.filter((p) => p.id !== id);
+    setProducts(updated);
+    localStorage.setItem('krunnex_admin_products', JSON.stringify(updated));
   };
 
   const handleCreateAddOn = async (req: AddOnRequest) => {
