@@ -7757,3 +7757,36 @@ body, .pos-app-layout {
   margin-top: 2px !important;
   padding-top: 10px !important;
 }
+
+/* --- Pixel-Aligned Full-Height Checkout Column (Matches Billing Column Top & Bottom) --- */
+.register-workspace.krunnex-billing-workspace {
+  padding: 16px !important;
+}
+
+.register-payment-column {
+  padding: 16px 16px 16px 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  width: clamp(340px, 30vw, 430px) !important;
+}
+
+.register-payment-panel {
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.register-payment-body.krunnex-pay-form {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 12px 14px !important;
+}
+
+.krunnex-pay-top {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}

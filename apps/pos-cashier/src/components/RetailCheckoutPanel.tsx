@@ -184,6 +184,7 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
         </section>
       ) : (
         <form className="register-payment-body krunnex-pay-form" onSubmit={settle}>
+          <div className="krunnex-pay-top">
           {/* 1. Customer Section */}
           <div className="krunnex-pay-section">
             <div className="krunnex-pay-section-head">
@@ -363,6 +364,7 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
                 disabled={fieldsLocked}
               />
             </label>
+          </div>
           </div>
 
           {/* 4. Price Summary + Purple Total Banner + Options + CTA */}
