@@ -17,6 +17,7 @@ import { AdminMenuManagement } from './AdminMenuManagement';
 import { AdminOrdersView } from './AdminOrdersView';
 import { AdminBillingView } from './AdminBillingView';
 import { AdminStoreStaffGstrView } from './AdminStoreStaffGstrView';
+import { LoginModal } from '../LoginModal';
 import './Admin.css';
 
 type AdminTab = 'dashboard' | 'menu' | 'orders' | 'billing' | 'settings';
@@ -41,6 +42,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [isAdminLoginOpen, setIsAdminLoginOpen] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<{ name: string; email: string; role: string } | null>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('krunnex_pos_user') : null;
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
 
   // Load initial outlets
   useEffect(() => {
@@ -364,6 +374,35 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
         </header>
 
         <div className="admin-content">
+          {(!currentUser || currentUser.role !== 'admin') && (
+            <div
+              style={{
+                background: '#fffbeb',
+                border: '1px solid #fcd34d',
+                borderRadius: '10px',
+                padding: '12px 16px',
+                marginBottom: '16px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '12px',
+              }}
+            >
+              <div style={{ fontSize: '0.85rem', color: '#92400e', fontWeight: 600 }}>
+                {currentUser
+                  ? `Signed in as ${currentUser.email} (${currentUser.role}). Admin login is required to add, edit, or delete categories & products.`
+                  : 'You are not signed in as Store Admin. Sign in to save categories & products to Neon DB.'}
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setIsAdminLoginOpen(true)}
+                style={{ background: '#047857', border: 'none', whiteSpace: 'nowrap' }}
+              >
+                🛡️ Sign In as Admin
+              </button>
+            </div>
+          )}
           {error && <div className="error-banner">{error}</div>}
 
           {activeTab === 'dashboard' && (
@@ -412,6 +451,16 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
           {activeTab === 'settings' && <AdminStoreStaffGstrView />}
         </div>
       </main>
+
+      <LoginModal
+        isOpen={isAdminLoginOpen}
+        onClose={() => setIsAdminLoginOpen(false)}
+        defaultRole="admin"
+        onLoginSuccess={(user) => {
+          setCurrentUser(user);
+          loadAdminData();
+        }}
+      />
     </div>
   );
 };

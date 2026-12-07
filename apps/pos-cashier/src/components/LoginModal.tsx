@@ -5,11 +5,12 @@ interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   onLoginSuccess: (user: { name: string; email: string; role: string }) => void;
+  defaultRole?: 'cashier' | 'admin';
 }
 
-export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess }) => {
-  const [email, setEmail] = useState('cashier@krunnex.com');
-  const [password, setPassword] = useState('cashier123');
+export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess, defaultRole = 'cashier' }) => {
+  const [email, setEmail] = useState(defaultRole === 'admin' ? 'admin@krunnex.com' : 'cashier@krunnex.com');
+  const [password, setPassword] = useState(defaultRole === 'admin' ? 'admin123' : 'cashier123');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -53,9 +54,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
           boxShadow: '0 20px 50px rgba(0, 0, 0, 0.25)',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
           <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-            Sign In to Krunnex POS API
+            Sign In to Duppati POS
           </h3>
           <button
             type="button"
@@ -63,6 +64,43 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
             style={{ background: 'transparent', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: '#64748b' }}
           >
             ✕
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
+          <button
+            type="button"
+            onClick={() => { setEmail('cashier@krunnex.com'); setPassword('cashier123'); setError(null); }}
+            style={{
+              flex: 1,
+              padding: '7px 10px',
+              borderRadius: '8px',
+              border: email === 'cashier@krunnex.com' ? '2px solid #0f172a' : '1px solid #cbd5e1',
+              background: email === 'cashier@krunnex.com' ? '#f1f5f9' : '#ffffff',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              color: '#0f172a',
+            }}
+          >
+            👤 Cashier Login
+          </button>
+          <button
+            type="button"
+            onClick={() => { setEmail('admin@krunnex.com'); setPassword('admin123'); setError(null); }}
+            style={{
+              flex: 1,
+              padding: '7px 10px',
+              borderRadius: '8px',
+              border: email === 'admin@krunnex.com' ? '2px solid #047857' : '1px solid #cbd5e1',
+              background: email === 'admin@krunnex.com' ? '#ecfdf5' : '#ffffff',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              color: '#047857',
+            }}
+          >
+            🛡️ Admin Login
           </button>
         </div>
 
