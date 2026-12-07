@@ -19,10 +19,10 @@ interface RetailCheckoutPanelProps {
 }
 
 const paymentOptions = [
-  { id: 'CASH', label: 'Cash' },
-  { id: 'UPI', label: 'UPI' },
-  { id: 'CARD', label: 'Card' },
-  { id: 'SPLIT', label: 'Cash + UPI' },
+  { id: 'CASH', label: 'Cash', icon: '💵' },
+  { id: 'UPI', label: 'UPI', icon: '📲' },
+  { id: 'CARD', label: 'Card', icon: '💳' },
+  { id: 'SPLIT', label: 'Split', icon: '⇄' },
 ] as const;
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
@@ -121,7 +121,7 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
         items: cartItems.map((item) => ({
           productId: item.product.id,
           variantId: item.selectedVariant?.id ?? null,
-          barcodeUnitId: item.barcodeUnitId ?? null,
+          ...(item.barcodeUnitId ? { barcodeUnitId: item.barcodeUnitId } : {}),
           quantity: item.quantity,
         })),
         payments,
@@ -150,8 +150,12 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
   return (
     <section className="register-payment-panel" aria-labelledby="register-payment-title">
       <header className="register-payment-panel-header">
-        <h2 id="register-payment-title">{result ? 'Sale complete' : 'Payment'}</h2>
-        <p>{result ? result.invoice.invoiceNumber : 'Draft'}</p>
+        <div>
+          <h2 id="register-payment-title" className="register-sr-only">{result ? 'Sale complete' : 'Payment'}</h2>
+          <span className="krunnex-bill-label">Bill No: </span>
+          <strong>{result ? result.invoice.invoiceNumber : 'DRAFT'}</strong>
+        </div>
+        <span className="krunnex-bill-mode-pill">Retail POS</span>
       </header>
 
       {result ? (
@@ -200,16 +204,18 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
             )}
           </label>
           <fieldset disabled={fieldsLocked}>
-            <legend>Payment method</legend>
-            <div className="register-payment-methods">
+            <legend>Payment Mode</legend>
+            <div className="register-payment-methods krunnex-payment-cards">
               {paymentOptions.map((option) => (
-                <label key={option.id}>
+                <label key={option.id} className={`krunnex-pay-card ${method === option.id ? 'selected' : ''}`}>
                   <input type="radio" name="register-payment-method" value={option.id} checked={method === option.id} onChange={() => {
                     setMethod(option.id);
                     setConfirmed(false);
                     setError('');
                   }} />
-                  {option.label}
+                  <span className="krunnex-pay-icon">{option.icon}</span>
+                  <span className="krunnex-pay-label">{option.label}</span>
+                  {method === option.id && <span className="krunnex-pay-check">✓</span>}
                 </label>
               ))}
             </div>
@@ -242,13 +248,15 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
             <label>Name<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} disabled={fieldsLocked} /></label>
           </details>
           <div className="register-payment-footer">
-          <div className="register-inline-totals">
-            <div><span>Subtotal</span><span>{currency.format(subtotal)}</span></div>
+          <div className="register-inline-totals krunnex-totals-card">
+            <div><span>Subtotal ({cartItems.reduce((s, i) => s + i.quantity, 0)} Items)</span><span>{currency.format(subtotal)}</span></div>
             <div><span>CGST + SGST</span><span>{currency.format(roundMoney(tax / 2))} + {currency.format(roundMoney(tax - roundMoney(tax / 2)))}</span></div>
-            <div><strong>Total payable</strong><strong>{currency.format(total)}</strong></div>
+            <div className="krunnex-total-payable"><strong>Total Payable</strong><strong>{currency.format(total)}</strong></div>
           </div>
           {error && <p className="register-payment-error" role="alert">{error}</p>}
-          <button type="submit" className="register-primary" disabled={busy || !cartItems.length}>{busy ? 'Saving invoice…' : retryPending ? 'Retry saving sale' : 'Complete sale'}</button>
+          <button type="submit" className="register-primary krunnex-complete-sale-btn" aria-label={busy ? 'Saving invoice' : retryPending ? 'Retry saving sale' : 'Complete sale'} disabled={busy || !cartItems.length}>
+            {busy ? 'Saving invoice…' : retryPending ? 'Retry saving sale' : '✓ Complete Sale (F12)'}
+          </button>
           </div>
         </form>
       )}

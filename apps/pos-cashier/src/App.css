@@ -6820,3 +6820,323 @@ body, .pos-app-layout {
 @media (max-width: 760px) {
   .register-payment-footer { position: static; }
 }
+
+/* --- Krunnex Modern Textile Billing Theme --- */
+.pos-ref-header {
+  background: #13162b !important;
+  color: #ffffff !important;
+  border-bottom: 1px solid #1e223d !important;
+}
+
+.pos-sidebar {
+  background: #13162b !important;
+  border-right: 1px solid #1e223d !important;
+}
+
+.pos-sidebar .sidebar-nav-btn {
+  color: #cbd5e1;
+}
+
+.pos-sidebar .sidebar-nav-btn.active {
+  background: #6d28d9 !important;
+  color: #ffffff !important;
+}
+
+.krunnex-billing-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #f5f6fa;
+}
+
+.krunnex-billing-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.krunnex-billing-header h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.krunnex-billing-sub {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.krunnex-top-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.krunnex-top-pills button {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.krunnex-top-pills button:hover:not(:disabled) {
+  border-color: #6d28d9;
+  color: #6d28d9;
+}
+
+.krunnex-purple-input {
+  border: 2px solid #6d28d9 !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+}
+
+.krunnex-purple-btn {
+  background: #6d28d9 !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 10px !important;
+}
+
+.krunnex-cat-pills {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.krunnex-cat-pill {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.krunnex-cat-pill.active {
+  background: #6d28d9;
+  color: #ffffff;
+  border-color: #6d28d9;
+}
+
+.krunnex-quick-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px 0;
+}
+
+.krunnex-quick-chip {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 150px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.krunnex-quick-chip:hover {
+  border-color: #6d28d9;
+  background: #faf5ff;
+}
+
+.krunnex-quick-chip strong {
+  font-size: 0.78rem;
+  color: #0f172a;
+}
+
+.krunnex-quick-chip span {
+  font-size: 0.74rem;
+  color: #6d28d9;
+  font-weight: 700;
+}
+
+.krunnex-billing-table-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  flex: 1;
+  min-height: 260px;
+}
+
+.krunnex-line-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.krunnex-line-table th {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #64748b;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.krunnex-line-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.krunnex-item-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.krunnex-item-thumb,
+.krunnex-item-thumb-placeholder {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.krunnex-discount-pill {
+  background: #dcfce7;
+  color: #15803d;
+  font-weight: 700;
+  font-size: 0.74rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.krunnex-bill-mode-pill {
+  background: #ede9fe;
+  color: #5b21b6;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+.krunnex-payment-cards {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 8px !important;
+}
+
+.krunnex-pay-card {
+  position: relative;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  background: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.krunnex-pay-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.krunnex-pay-card.selected {
+  border-color: #6d28d9;
+  background: #f5f3ff;
+  color: #5b21b6;
+}
+
+.krunnex-pay-check {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 0.7rem;
+  color: #6d28d9;
+}
+
+.krunnex-totals-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.krunnex-total-payable {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 8px;
+  margin-top: 4px;
+  font-size: 1.08rem;
+  color: #5b21b6;
+}
+
+.krunnex-complete-sale-btn {
+  background: #6d28d9 !important;
+  color: #ffffff !important;
+  border-radius: 10px !important;
+  padding: 12px 16px !important;
+  font-size: 0.95rem !important;
+  font-weight: 800 !important;
+}
+
+.krunnex-bottom-bar {
+  background: #13162b;
+  color: #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.krunnex-bottom-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.krunnex-bottom-actions button {
+  background: #1e223d;
+  color: #e2e8f0;
+  border: 1px solid #2e3459;
+  border-radius: 7px;
+  padding: 6px 11px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.krunnex-bottom-actions button:hover:not(:disabled) {
+  background: #2e3459;
+}
+
+.krunnex-bottom-stats {
+  display: flex;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}

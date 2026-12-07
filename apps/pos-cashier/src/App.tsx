@@ -46,6 +46,16 @@ export function App() {
   );
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('cat-all');
+  const categories = useMemo(() => {
+    const map = new Map<string, { id: string; name: string }>();
+    for (const p of products) {
+      if (p.category?.id && p.category.name) {
+        map.set(p.category.id, { id: p.category.id, name: p.category.name });
+      }
+    }
+    return Array.from(map.values());
+  }, [products]);
   const [itemSearchOpen, setItemSearchOpen] = useState(false);
   const [lastScan, setLastScan] = useState<{ productId: string; variantId?: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -319,8 +329,12 @@ export function App() {
           return;
         }
       } catch (err) {
-        setApiError(err instanceof Error ? err.message : `Barcode "${code}" could not be scanned.`);
-        return;
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.toLowerCase().includes('already used') || msg.toLowerCase().includes('unavailable')) {
+          setApiError(msg);
+          return;
+        }
+        // Otherwise fall back to local catalog barcode/SKU lookup
       }
     }
 
@@ -1272,39 +1286,141 @@ export function App() {
           </div>
         ) : (
           <>
-            <main className="register-workspace">
-              <header className="register-workspace-heading">
-                <h1>Sell</h1>
-                <div className="register-scan-actions">
-                  <button type="button" disabled={retailLocked} onClick={() => setIsCameraModalOpen(true)}><IconCamera size={17} /> Camera Scan</button>
-                  <button type="button" disabled={retailLocked} onClick={() => setIsMobilePairModalOpen(true)}><IconPhone size={17} /> Pair phone</button>
+            <main className="register-workspace krunnex-billing-workspace">
+              <header className="register-workspace-heading krunnex-billing-header">
+                <div>
+                  <h1>Billing</h1>
+                  <p className="krunnex-billing-sub">Scan barcode, search product or add items</p>
+                </div>
+                <div className="register-scan-actions krunnex-top-pills">
+                  <button
+                    type="button"
+                    disabled={retailLocked || !cartItems.length}
+                    onClick={async () => {
+                      if (!cartItems.length) return;
+                      const label = window.prompt('Hold Sale as (Customer / Note):', 'Walk-in Customer');
+                      if (label === null) return;
+                      if (posApiClient.getToken()) {
+                        try {
+                          await posApiClient.holdBill({ label: label.trim() || 'Held Sale', items: cartItems });
+                          await posApiClient.getHeldBills().then(setHeldBills).catch(() => {});
+                        } catch (err) {
+                          setApiError(err instanceof Error ? err.message : 'Failed to hold sale');
+                          return;
+                        }
+                      } else {
+                        setHeldBills((prev) => [
+                          { id: `local-${Date.now()}`, label: label.trim() || 'Held Sale', itemsJson: cartItems, createdAt: new Date().toISOString() },
+                          ...prev,
+                        ]);
+                      }
+                      handleClearCart();
+                      setOrderSuccessMessage(`Held sale "${label.trim() || 'Held Sale'}"`);
+                      setTimeout(() => setOrderSuccessMessage(null), 2500);
+                    }}
+                  >
+                    ⏸ Hold Sale
+                  </button>
+                  <button
+                    type="button"
+                    disabled={retailLocked}
+                    onClick={() => {
+                      if (posApiClient.getToken()) {
+                        posApiClient.getHeldBills().then(setHeldBills).catch(() => {});
+                      }
+                      setIsHoldModalOpen(true);
+                    }}
+                  >
+                    ↻ Recall Sale{heldBills.length > 0 ? ` (${heldBills.length})` : ''}
+                  </button>
+                  <button type="button" disabled={retailLocked} onClick={handleNewOrder}>
+                    📄 New Bill
+                  </button>
+                  <button type="button" disabled={retailLocked} onClick={() => setIsCameraModalOpen(true)}><IconCamera size={16} /> Camera Scan</button>
+                  <button type="button" disabled={retailLocked} onClick={() => setIsMobilePairModalOpen(true)}><IconPhone size={16} /> Pair phone</button>
                 </div>
               </header>
 
-              <div className="register-toolbar register-scan-first">
-                <form className="register-field" onSubmit={(event) => {
+              <div className="register-toolbar register-scan-first krunnex-scan-bar">
+                <form className="register-field" style={{ flex: 1 }} onSubmit={(event) => {
                   event.preventDefault();
                   if (!manualBarcodeCode.trim()) return;
                   handleBarcodeDetected(manualBarcodeCode);
                   setManualBarcodeCode('');
                   event.currentTarget.querySelector('input')?.focus();
                 }}>
-                  <label htmlFor="register-barcode">Scan or enter barcode</label>
+                  <label htmlFor="register-barcode" className="register-sr-only">Scan or enter barcode</label>
                   <div className="register-scan-controls">
-                    <div className="register-input-shell">
+                    <div className="register-input-shell krunnex-purple-input">
                       <IconBarcode size={19} />
                       <input id="register-barcode" className="hero-scanner-input" value={manualBarcodeCode}
-                        onChange={(event) => setManualBarcodeCode(event.target.value)} placeholder="Barcode or SKU"
+                        onChange={(event) => setManualBarcodeCode(event.target.value)} placeholder="Scan barcode or search by name, SKU (F4)"
                         autoComplete="off" aria-keyshortcuts="F4" disabled={retailLocked} />
                       <kbd>F4</kbd>
                     </div>
-                    <button type="submit" className="register-primary" disabled={retailLocked || !manualBarcodeCode.trim() || !products.length}>Add</button>
+                    <button type="submit" className="register-primary krunnex-purple-btn" disabled={retailLocked || !manualBarcodeCode.trim() || !products.length}>Add</button>
                   </div>
                 </form>
                 <button type="button" className="register-clear-bill" disabled={retailLocked}
                   aria-expanded={itemSearchOpen && !retailLocked} aria-controls="register-item-search"
                   onClick={() => setItemSearchOpen((open) => !open)}>Find item</button>
               </div>
+
+              {/* Category Filter Pills */}
+              <div className="krunnex-cat-pills" role="tablist" aria-label="Product categories">
+                <button
+                  type="button"
+                  className={`krunnex-cat-pill ${selectedCategoryId === 'cat-all' ? 'active' : ''}`}
+                  onClick={() => setSelectedCategoryId('cat-all')}
+                >
+                  All
+                </button>
+                {categories.filter((c) => c.id !== 'cat-all').map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    className={`krunnex-cat-pill ${selectedCategoryId === cat.id ? 'active' : ''}`}
+                    onClick={() => setSelectedCategoryId(cat.id)}
+                  >
+                    {cat.name}
+                  </button>
+                ))}
+              </div>
+
+              {/* Quick-Pick Strip when a specific Category Pill is selected */}
+              {selectedCategoryId !== 'cat-all' && !retailLocked && (
+                <div className="krunnex-quick-strip">
+                  {products
+                    .filter((p) => p.isActive && (p.category?.id === selectedCategoryId || p.subcategory?.id === selectedCategoryId))
+                    .slice(0, 10)
+                    .map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="krunnex-quick-chip"
+                        onClick={() => {
+                          if (p.variants.length > 1) {
+                            setActiveModalProduct(p);
+                          } else {
+                            const v = p.variants[0];
+                            handleAddToCart({
+                              product: p,
+                              selectedVariant: v,
+                              selectedAddOns: [],
+                              quantity: 1,
+                              itemNotes: '',
+                              unitPrice: v?.price ?? p.basePrice,
+                              mrp: v?.mrp ?? p.mrp,
+                            });
+                          }
+                        }}
+                      >
+                        <strong>{p.name}</strong>
+                        <span>₹{(p.variants[0]?.price ?? p.basePrice).toFixed(0)}</span>
+                      </button>
+                    ))}
+                </div>
+              )}
 
               {catalogError && (
                 <div className="register-catalog-notice" role="status">
@@ -1343,6 +1459,23 @@ export function App() {
                 backendCalculation={backendCalculation}
                 onOpenCheckout={() => void handleOpenCheckout()}
               />
+
+              {/* Bottom Dark-Navy Shortcut & Live Summary Bar */}
+              <footer className="krunnex-bottom-bar" aria-label="Billing shortcuts and summary">
+                <div className="krunnex-bottom-actions">
+                  <button type="button" disabled={retailLocked || !cartItems.length} onClick={handleNewOrder}>🗑 Clear (Del)</button>
+                  <button type="button" disabled={retailLocked} onClick={() => setIsReturnsModalOpen(true)}>↩ Return (F10)</button>
+                  <button type="button" onClick={() => setIsDailyReportOpen(true)}>📊 Daily Z-Report</button>
+                  <button type="button" onClick={() => setIsPrinterModalOpen(true)}>🖨 Printer</button>
+                </div>
+                <div className="krunnex-bottom-stats">
+                  <span>Items: <strong>{cartItems.length}</strong></span>
+                  <span>|</span>
+                  <span>Qty: <strong>{cartItems.reduce((s, i) => s + i.quantity, 0)}</strong></span>
+                  <span>|</span>
+                  <span>Amount: <strong>₹{cartItems.reduce((s, i) => s + i.lineTotal, 0).toFixed(2)}</strong></span>
+                </div>
+              </footer>
             </main>
 
         </>

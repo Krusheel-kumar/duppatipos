@@ -53,6 +53,7 @@ describe('Single-Store Textile Retail POS', () => {
     vi.spyOn(posApiClient, 'getBills').mockResolvedValue([]);
     vi.spyOn(posApiClient, 'getTables').mockResolvedValue([]);
     vi.spyOn(posApiClient, 'calculatePricing').mockResolvedValue(null);
+    vi.spyOn(posApiClient, 'scanBarcode').mockRejectedValue(new Error('offline'));
     posApiClient.updateConfig({
       baseUrl: 'http://localhost:8080',
       tenantId: '11111111-1111-1111-1111-111111111111',
@@ -150,6 +151,7 @@ describe('Single-Store Textile Retail POS', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     const checkout = within(screen.getByRole('region', { name: 'Payment' }));
+    await waitFor(() => expect(checkout.getByRole('button', { name: 'Complete sale' })).not.toBeDisabled());
     fireEvent.change(checkout.getByLabelText(/Customer mobile/), { target: { value: '9876543210' } });
     fireEvent.change(checkout.getByLabelText('Cash received'), { target: { value: '2700' } });
     fireEvent.click(checkout.getByRole('button', { name: 'Complete sale' }));
