@@ -238,14 +238,7 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
             )}
           </div>
 
-          {/* 2. Totals Summary Card */}
-          <div className="register-inline-totals krunnex-totals-card">
-            <div><span>Subtotal ({cartItems.reduce((s, i) => s + i.quantity, 0)} Items)</span><span>{currency.format(subtotal)}</span></div>
-            <div><span>CGST + SGST</span><span>{currency.format(roundMoney(tax / 2))} + {currency.format(roundMoney(tax - roundMoney(tax / 2)))}</span></div>
-            <div className="krunnex-total-payable"><strong>Total Payable</strong><strong>{currency.format(total)}</strong></div>
-          </div>
-
-          {/* 3. Payment Mode Selector */}
+          {/* 2. Payment Mode Selector */}
           <fieldset disabled={fieldsLocked} className="krunnex-pay-fieldset">
             <legend>Payment Mode</legend>
             <div className="register-payment-methods krunnex-payment-cards">
@@ -287,16 +280,14 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
                   />
                 </div>
               </label>
-              {total > 0 && (
-                <div className="krunnex-tender-chips">
-                  <button type="button" onClick={() => setCash(total.toFixed(2))} disabled={fieldsLocked}>Exact</button>
-                  {[500, 1000, 2000, 5000].map((amt) => (
-                    <button key={amt} type="button" onClick={() => setCash(String(amt))} disabled={fieldsLocked}>
-                      ₹{amt}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="krunnex-tender-chips">
+                <button type="button" onClick={() => setCash(total.toFixed(2))} disabled={fieldsLocked || total <= 0}>Exact</button>
+                {[500, 1000, 2000, 5000].map((amt) => (
+                  <button key={amt} type="button" onClick={() => setCash(String(amt))} disabled={fieldsLocked || total <= 0}>
+                    ₹{amt}
+                  </button>
+                ))}
+              </div>
               {method === 'CASH' && validCash && cashAmount > total && (
                 <div className="krunnex-change-pill">Change due: <strong>{currency.format(cashAmount - total)}</strong></div>
               )}
@@ -331,8 +322,13 @@ export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheck
             </div>
           )}
 
-          {/* 4. Pinned Bottom CTA */}
+          {/* 3. Bottom-Docked Price Summary + CTA */}
           <div className="register-payment-footer krunnex-pay-footer">
+            <div className="register-inline-totals krunnex-totals-card">
+              <div><span>Subtotal ({cartItems.reduce((s, i) => s + i.quantity, 0)} Items)</span><span>{currency.format(subtotal)}</span></div>
+              <div><span>CGST + SGST</span><span>{currency.format(roundMoney(tax / 2))} + {currency.format(roundMoney(tax - roundMoney(tax / 2)))}</span></div>
+              <div className="krunnex-total-payable"><strong>Total Payable</strong><strong>{currency.format(total)}</strong></div>
+            </div>
             {error && <p className="register-payment-error" role="alert">{error}</p>}
             <button type="submit" className="register-primary krunnex-complete-sale-btn" aria-label={busy ? 'Saving invoice' : retryPending ? 'Retry saving sale' : 'Complete sale'} disabled={busy || !cartItems.length}>
               {busy ? 'Saving invoice…' : retryPending ? 'Retry saving sale' : '✓ Complete Sale (F12)'}
