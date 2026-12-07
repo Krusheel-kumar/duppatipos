@@ -7357,3 +7357,85 @@ body, .pos-app-layout {
   padding-right: 0 !important;
   padding-bottom: 0 !important;
 }
+
+/* --- Dark-Navy Sidebar Clean Minimal Polish --- */
+.pos-sidebar {
+  background: #13162b !important;
+  border-right: 1px solid #1e223d !important;
+  padding: 14px 12px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pos-sidebar .sidebar-system-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 10px;
+}
+
+.pos-sidebar .sidebar-nav-btn {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #cbd5e1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 11px !important;
+  padding: 10px 12px !important;
+  border-radius: 9px !important;
+  font-size: 0.86rem !important;
+  font-weight: 600 !important;
+  width: 100% !important;
+  text-align: left !important;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pos-sidebar .sidebar-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+
+.pos-sidebar .sidebar-nav-btn.active {
+  background: #6d28d9 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(109, 40, 217, 0.35) !important;
+}
+
+.pos-sidebar .sidebar-close-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+}
+
+.pos-sidebar .sidebar-bottom-action {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pos-sidebar .sidebar-logout-ref-btn {
+  background: rgba(239, 68, 68, 0.12) !important;
+  color: #fca5a5 !important;
+  border: 1px solid rgba(239, 68, 68, 0.25) !important;
+  border-radius: 9px !important;
+  padding: 10px 12px !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.pos-sidebar .sidebar-logout-ref-btn:hover {
+  background: rgba(239, 68, 68, 0.22) !important;
+  color: #ffffff !important;
+}
