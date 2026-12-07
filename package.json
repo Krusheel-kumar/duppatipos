@@ -1,13 +1,15 @@
 {
-  "name": "krunnex-pos-workspace",
+  "name": "duppati-pos",
   "private": true,
-  "description": "Krunnex POS Multi-Frontend Workspace",
+  "description": "Duppati Textile POS — React Frontends (Cashier & Admin) + Node.js/PostgreSQL Backend",
   "scripts": {
     "build": "npm run build --prefix apps/pos-cashier",
     "dev:pos": "npm run dev --prefix apps/pos-cashier",
-    "dev:kitchen": "npm run dev --prefix apps/kitchen-kds",
     "dev:admin": "npm run dev --prefix apps/admin-portal",
-    "build:all": "npm run build --prefix apps/pos-cashier && npm run build --prefix apps/kitchen-kds && npm run build --prefix apps/admin-portal",
-    "test:all": "npm test --prefix apps/pos-cashier && npm test --prefix apps/kitchen-kds && npm test --prefix apps/admin-portal"
+    "dev:api": "npm run dev --prefix services/pos-api",
+    "build:api": "npm run build --prefix services/pos-api",
+    "test:api": "npm test --prefix services/pos-api",
+    "build:all": "npm run build --prefix apps/pos-cashier && npm run build --prefix apps/admin-portal && npm run build --prefix services/pos-api",
+    "test:all": "npm test --prefix apps/pos-cashier -- --run && npm test --prefix services/pos-api"
   }
 }

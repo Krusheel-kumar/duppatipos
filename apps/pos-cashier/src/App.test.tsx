@@ -1,7 +1,7 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import App from './App';
-import { posApiClient } from './api/posApiClient';
+import { posApiClient, RetailInvoiceSaveError } from './api/posApiClient';
 import type { Product, ProductCategory } from './types/pos';
 
 const mockCategories: ProductCategory[] = [
@@ -49,6 +49,10 @@ const mockProducts: Product[] = [
 describe('Single-Store Textile Retail POS', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(posApiClient, 'getOrders').mockResolvedValue([]);
+    vi.spyOn(posApiClient, 'getBills').mockResolvedValue([]);
+    vi.spyOn(posApiClient, 'getTables').mockResolvedValue([]);
+    vi.spyOn(posApiClient, 'calculatePricing').mockResolvedValue(null);
     posApiClient.updateConfig({
       baseUrl: 'http://localhost:8080',
       tenantId: '11111111-1111-1111-1111-111111111111',
@@ -78,13 +82,10 @@ describe('Single-Store Textile Retail POS', () => {
 
     render(<App />);
 
-    // Switch to Browse Collections to view full product cards
-    fireEvent.click(screen.getByText(/Browse Collections/i));
-
-    await waitFor(() => {
-      expect(screen.getByText('Egyptian Cotton Bedsheet (King 108"x108")')).toBeInTheDocument();
-      expect(screen.getByText("Kids' Handblock Mulmul Kurti")).toBeInTheDocument();
-    });
+    expect(screen.queryByRole('button', { name: `Select ${mockProducts[0].name}` })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Find item' }));
+    fireEvent.change(screen.getByLabelText('Search products'), { target: { value: 'Egyptian' } });
+    await screen.findByRole('button', { name: `Select ${mockProducts[0].name}` });
 
     // Click product to select
     fireEvent.click(screen.getByLabelText('Select Egyptian Cotton Bedsheet (King 108"x108")'));
@@ -99,8 +100,75 @@ describe('Single-Store Textile Retail POS', () => {
 
     // Cart shows the item and Checkout button
     await waitFor(() => {
-      expect(screen.getByText('Checkout')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Complete sale' })).toBeEnabled();
     });
+  });
+
+  it('accepts a prefixed scanner barcode while a customer field is focused', async () => {
+    vi.spyOn(posApiClient, 'getProducts').mockResolvedValue(mockProducts);
+    render(<App />);
+
+    await waitFor(() => expect(screen.queryByText('Loading barcode records…')).not.toBeInTheDocument());
+    const mobile = screen.getByLabelText(/Customer mobile/);
+    fireEvent.change(mobile, { target: { value: '9876543210' } });
+    fireEvent.keyDown(mobile, { key: 'F9' });
+    for (const character of mockProducts[0].barcode!) {
+      expect(fireEvent.keyDown(mobile, { key: character })).toBe(false);
+    }
+    expect(fireEvent.keyDown(mobile, { key: 'Enter' })).toBe(false);
+    expect(mobile).toHaveValue('9876543210');
+    expect(screen.getByRole('cell', { name: /Egyptian Cotton Bedsheet/ })).toBeInTheDocument();
+  });
+
+  it('scans a product and only shows a receipt after the invoice is saved', async () => {
+    vi.spyOn(posApiClient, 'getCategories').mockResolvedValue(mockCategories);
+    vi.spyOn(posApiClient, 'getProducts').mockResolvedValue(mockProducts);
+    vi.spyOn(posApiClient, 'getToken').mockReturnValue('test-token');
+    const saveInvoice = vi.spyOn(posApiClient, 'createInvoice')
+      .mockRejectedValueOnce(new RetailInvoiceSaveError('Response lost', true))
+      .mockResolvedValueOnce({
+        store: { id: 'store-1', name: 'Retail store', address: '', gstin: '', phone: '' },
+        invoice: {
+          id: 'invoice-1',
+          invoiceNumber: 'INV-0001',
+          customerName: '',
+          customerPhone: '',
+          subtotal: 2699,
+          discountAmount: 0,
+          taxAmount: 0,
+          totalAmount: 2699,
+          status: 'PAID',
+          createdAt: '2026-12-07T10:00:00Z',
+          items: [{ id: 'line-1', itemName: mockProducts[0].name, variantName: mockProducts[0].variants[0].name, hsnCode: '6302', quantity: 1, unitPrice: 2699, taxRate: 0, taxAmount: 0, lineTotal: 2699 }],
+          payments: [{ id: 'payment-1', method: 'CASH', amount: 2699 }],
+        },
+      });
+    render(<App />);
+
+    await waitFor(() => expect(screen.queryByText('Loading barcode records…')).not.toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Scan or enter barcode'), { target: { value: mockProducts[0].barcode } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    const checkout = within(screen.getByRole('region', { name: 'Payment' }));
+    fireEvent.change(checkout.getByLabelText(/Customer mobile/), { target: { value: '9876543210' } });
+    fireEvent.change(checkout.getByLabelText('Cash received'), { target: { value: '2700' } });
+    fireEvent.click(checkout.getByRole('button', { name: 'Complete sale' }));
+
+    expect(await checkout.findByRole('alert')).toHaveTextContent('The sale may already be saved.');
+    expect(checkout.getByLabelText('Cash received')).toBeDisabled();
+    expect(checkout.queryByText('Sale complete')).not.toBeInTheDocument();
+    fireEvent.click(checkout.getByRole('button', { name: 'Retry saving sale' }));
+    expect(await checkout.findByRole('heading', { name: 'Sale complete' })).toBeInTheDocument();
+    expect(saveInvoice.mock.calls[1][0]).toEqual(saveInvoice.mock.calls[0][0]);
+    expect(saveInvoice).toHaveBeenLastCalledWith(expect.objectContaining({
+      customerPhone: '9876543210',
+      items: [{ productId: 'prod-bs-1', variantId: 'var-1', quantity: 1 }],
+      payments: [{ method: 'CASH', amount: 2699 }],
+    }));
+    expect(checkout.getByText('INV-0001')).toBeInTheDocument();
+    expect(checkout.getByRole('button', { name: 'Print receipt' })).toBeEnabled();
+    fireEvent.click(checkout.getByRole('button', { name: 'Next sale' }));
+    expect(screen.getByRole('button', { name: 'Complete sale' })).toBeDisabled();
   });
 
   it('opens Camera Barcode Scanner when Camera Scan is clicked', async () => {

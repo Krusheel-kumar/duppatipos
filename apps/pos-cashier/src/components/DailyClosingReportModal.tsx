@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Order, Bill } from '../types/pos';
+import { posApiClient } from '../api/posApiClient';
 import { IconCash, IconQrCode, IconCard, IconReceipt, IconWhatsApp, IconPrinter } from './icons';
 
 interface DailyClosingReportModalProps {
@@ -15,20 +16,38 @@ export const DailyClosingReportModal: React.FC<DailyClosingReportModalProps> = (
   orders: _orders,
   bills: _bills,
 }) => {
-  // Demo synthesized financials representing an active day in the textile boutique
-  const totalBills = 38;
-  const totalItemsSold = 84;
-  const grossSales = 114850;
-  const discountsGiven = 6900;
-  const returnsCount = 2;
-  const returnsValue = 3400;
-  const netRevenue = grossSales - discountsGiven - returnsValue;
-  const gstCollected = Math.round(netRevenue * 0.085); // Blended textile GST
+  const [liveReport, setLiveReport] = useState<{
+    billCount: number;
+    grossSales: number;
+    totalTax: number;
+    totalDiscount: number;
+    netSales: number;
+    paymentBreakdown: Record<'CASH' | 'UPI' | 'CARD' | 'OTHER', number>;
+  } | null>(null);
 
-  const cashInDrawer = 32500;
-  const upiTotal = 54850;
-  const cardTotal = 17200;
-  const storeCreditUsed = 0;
+  useEffect(() => {
+    if (isOpen && posApiClient.getToken()) {
+      posApiClient
+        .getDailyReport()
+        .then((data) => setLiveReport(data))
+        .catch(() => setLiveReport(null));
+    }
+  }, [isOpen]);
+
+  // Use live PostgreSQL report when authenticated; fallback to demo figures offline
+  const totalBills = liveReport ? liveReport.billCount : 38;
+  const totalItemsSold = liveReport ? liveReport.billCount : 84;
+  const grossSales = liveReport ? liveReport.grossSales : 114850;
+  const discountsGiven = liveReport ? liveReport.totalDiscount : 6900;
+  const returnsCount = liveReport ? 0 : 2;
+  const returnsValue = liveReport ? 0 : 3400;
+  const netRevenue = liveReport ? liveReport.netSales : grossSales - discountsGiven - returnsValue;
+  const gstCollected = liveReport ? liveReport.totalTax : Math.round(netRevenue * 0.085);
+
+  const cashInDrawer = liveReport ? liveReport.paymentBreakdown.CASH : 32500;
+  const upiTotal = liveReport ? liveReport.paymentBreakdown.UPI : 54850;
+  const cardTotal = liveReport ? liveReport.paymentBreakdown.CARD : 17200;
+  const storeCreditUsed = liveReport ? liveReport.paymentBreakdown.OTHER : 0;
 
   const handlePrintZReport = () => {
     const printWindow = window.open('', '_blank', 'width=380,height=600');

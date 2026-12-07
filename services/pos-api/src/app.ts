@@ -1,0 +1,42 @@
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import { sql } from 'drizzle-orm';
+import { env } from './config/env.js';
+import { db } from './db/index.js';
+import { authRoutes } from './routes/auth.js';
+import { catalogRoutes } from './routes/catalog.js';
+import { invoiceRoutes } from './routes/invoices.js';
+import { reportRoutes } from './routes/reports.js';
+
+export async function buildApp() {
+  const app = Fastify({
+    logger: env.NODE_ENV !== 'test',
+  });
+
+  const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
+  await app.register(cors, {
+    origin: allowedOrigins.includes('*') ? true : allowedOrigins,
+    credentials: true,
+  });
+
+  app.get('/api/v1/health', async (_request, reply) => {
+    try {
+      await db.execute(sql`SELECT 1`);
+      return { status: 'ok', service: 'krunnex-pos-api', database: 'connected' };
+    } catch (err) {
+      return reply.status(503).send({
+        status: 'error',
+        service: 'krunnex-pos-api',
+        database: 'disconnected',
+        error: err instanceof Error ? err.message : 'Unknown DB error',
+      });
+    }
+  });
+
+  await app.register(authRoutes);
+  await app.register(catalogRoutes);
+  await app.register(invoiceRoutes);
+  await app.register(reportRoutes);
+
+  return app;
+}

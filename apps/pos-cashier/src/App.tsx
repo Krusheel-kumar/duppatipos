@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import type { Product, ProductVariant, CartItem, OrderType, CalculationResponse, CreateOrderRequest, Order, Bill, PaymentMethod, OrderItem } from './types/pos';
-import { ProductCard } from './components/ProductCard';
+import type { Product, ProductVariant, CartItem, OrderType, CalculationResponse, CreateOrderRequest, Order, Bill, PaymentMethod } from './types/pos';
 import { ProductModal } from './components/ProductModal';
 import { CartPanel } from './components/CartPanel';
 import { OrderReviewModal } from './components/OrderReviewModal';
@@ -12,18 +11,18 @@ import { KitchenDisplay } from './components/KitchenDisplay';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { CameraBarcodeScannerModal } from './components/CameraBarcodeScannerModal';
 import { BarcodeLabelModal } from './components/BarcodeLabelModal';
-import { RetailCheckoutModal } from './components/RetailCheckoutModal';
+import { RetailInvoicesView } from './components/RetailInvoicesView';
+import { RetailCheckoutPanel } from './components/RetailCheckoutPanel';
 import { DigitalBillView } from './components/DigitalBillView';
 import { DailyClosingReportModal } from './components/DailyClosingReportModal';
 import { ReturnsExchangesModal } from './components/ReturnsExchangesModal';
 import { MobileScannerApp } from './components/MobileScannerApp';
 import { MobileScannerPairModal } from './components/MobileScannerPairModal';
+import { LoginModal } from './components/LoginModal';
 import { subscribeToScannedBarcodes } from './utils/scannerSyncBus';
 import { posApiClient } from './api/posApiClient';
-import { MOCK_CATEGORIES, MOCK_PRODUCTS } from './data/mockCatalog';
 import { getStoredTables, saveTables, type RestaurantTable } from './utils/tableStorage';
 import {
-  CategoryIcon,
   IconOrders,
   IconReports,
   IconSettings,
@@ -33,10 +32,8 @@ import {
   IconBarcode,
   IconTag,
   IconSync,
-  IconChart,
   IconPrinter,
   IconShoppingBag,
-  IconEnter,
   IconPhone,
 } from './components/icons';
 import { printKOT } from './utils/printReceipt';
@@ -47,14 +44,13 @@ export function App() {
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
 
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('cat-all');
+  const [itemSearchOpen, setItemSearchOpen] = useState(false);
+  const [lastScan, setLastScan] = useState<{ productId: string; variantId?: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeModalProduct, setActiveModalProduct] = useState<Product | null>(null);
 
   // Retail Billing Mode: 'scan' (Clean Barcode Scanning Hub) vs 'catalog' (Product Grid)
-  const [billingMode, setBillingMode] = useState<'scan' | 'catalog'>('scan');
   const [manualBarcodeCode, setManualBarcodeCode] = useState<string>('');
 
   // Left Sidebar active nav item
@@ -65,7 +61,10 @@ export function App() {
   const [isBarcodeStudioOpen, setIsBarcodeStudioOpen] = useState<boolean>(false);
   const [isDailyReportOpen, setIsDailyReportOpen] = useState<boolean>(false);
   const [isReturnsModalOpen, setIsReturnsModalOpen] = useState<boolean>(false);
-  const [isRetailCheckoutOpen, setIsRetailCheckoutOpen] = useState<boolean>(false);
+  const [retailBusy, setRetailBusy] = useState(false);
+  const [retailInvoice, setRetailInvoice] = useState('');
+  const [retailSaleSequence, setRetailSaleSequence] = useState(0);
+  const retailLocked = retailBusy || Boolean(retailInvoice);
   const [isMobilePairModalOpen, setIsMobilePairModalOpen] = useState<boolean>(false);
   const [lastMobileScannedItem, setLastMobileScannedItem] = useState<{ name: string; barcode: string; time: number } | null>(null);
 
@@ -82,6 +81,7 @@ export function App() {
 
   // Loading & Error States
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [catalogError, setCatalogError] = useState('');
   const [apiError, setApiError] = useState<string | null>(null);
 
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -89,6 +89,15 @@ export function App() {
   const [customerNotes, setCustomerNotes] = useState<string>('');
   const [isReviewOpen, setIsReviewOpen] = useState<boolean>(false);
   const [isPrinterModalOpen, setIsPrinterModalOpen] = useState<boolean>(false);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(false);
+  const [authUser, setAuthUser] = useState<{ name: string; email: string; role: string } | null>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('krunnex_pos_user') : null;
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [orderSuccessMessage, setOrderSuccessMessage] = useState<string | null>(null);
 
@@ -110,65 +119,14 @@ export function App() {
     ).length;
   }, [allOrders]);
 
-  // Active Bill for currently viewed running order
-  const activeRunningBill = useMemo(() => {
-    if (!runningOrder) return null;
-    return bills.find((b) => b.order?.id === runningOrder.id || b.order?.orderNumber === runningOrder.orderNumber) || null;
-  }, [bills, runningOrder]);
-
   // Load Real Catalog Data from Backend or Local Admin Storage (Syncs with Admin Portal)
   const loadCatalog = useCallback(async () => {
     setIsLoading(true);
-    setApiError(null);
+    setCatalogError('');
     try {
-      // 1. Automatically purge any cached cafe/food items from localStorage
-      try {
-        const storedCats = localStorage.getItem('krunnex_admin_categories');
-        if (storedCats) {
-          const parsed = JSON.parse(storedCats);
-          const hasFood = Array.isArray(parsed) && parsed.some((c: any) => {
-            const name = (c.name || '').toLowerCase();
-            return name.includes('coffee') || name.includes('boba') || name.includes('tea') ||
-                   name.includes('beverage') || name.includes('snack') || name.includes('bakery') ||
-                   name.includes('dessert') || name.includes('food');
-          });
-          if (hasFood) {
-            localStorage.removeItem('krunnex_admin_categories');
-            localStorage.removeItem('krunnex_admin_products');
-          }
-        }
-      } catch {
-        // ignore JSON parse errors
-      }
-
-      const [catData, prodData] = await Promise.all([
-        posApiClient.getCategories().catch(() => {
-          const stored = localStorage.getItem('krunnex_admin_categories');
-          return stored ? JSON.parse(stored) : MOCK_CATEGORIES;
-        }),
-        posApiClient.getProducts().catch(() => {
-          const stored = localStorage.getItem('krunnex_admin_products');
-          return stored ? JSON.parse(stored) : MOCK_PRODUCTS;
-        }),
-      ]);
-
-      // Filter out any food categories returned by backend
-      const nonFoodCats = (catData || []).filter((c: any) => {
-        const name = (c.name || '').toLowerCase();
-        return !name.includes('coffee') && !name.includes('boba') && !name.includes('beverage') &&
-               !name.includes('snack') && !name.includes('bakery') && !name.includes('dessert') &&
-               !name.includes('food');
-      });
-
-      const finalCategories = nonFoodCats.length >= 3 ? nonFoodCats : MOCK_CATEGORIES;
-      const finalProducts = (prodData && prodData.length >= 3) ? prodData : MOCK_PRODUCTS;
-
-      setCategories(finalCategories);
-      setProducts(finalProducts);
+      setProducts(await posApiClient.getProducts());
     } catch {
-      // Offline fallback: load pure boutique mock catalog
-      setProducts(MOCK_PRODUCTS);
-      setCategories(MOCK_CATEGORIES);
+      setCatalogError('Catalog is unavailable. Check your connection or sign in to reload it.');
     } finally {
       setIsLoading(false);
     }
@@ -251,33 +209,29 @@ export function App() {
       quantity: item.quantity,
     }));
 
+    let current = true;
+    setBackendCalculation(null);
     posApiClient.calculatePricing(calcItems)
       .then((calc) => {
-        if (calc) {
+        if (current && calc) {
           setBackendCalculation(calc);
         }
       })
       .catch(() => {
-        // Silent catch: falls back to item line totals
+        // The cart can still show its line subtotal.
       });
+    return () => { current = false; };
   }, [cartItems]);
 
   // Filter products by category and search query
   const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
-      const matchesCategory =
-        selectedCategoryId === 'cat-all' ||
-        product.category?.id === selectedCategoryId ||
-        (selectedCategoryId.startsWith('cat-def-') &&
-          product.category?.name?.toLowerCase().includes(selectedCategoryId.replace('cat-def-', '')));
-      const matchesSearch =
-        searchQuery.trim() === '' ||
-        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        product.sku?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        product.description?.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesCategory && matchesSearch;
-    });
-  }, [products, selectedCategoryId, searchQuery]);
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return [];
+    return products.filter((product) => product.isActive && [
+      product.name, product.sku, product.barcode, product.description,
+      ...product.variants.flatMap((variant) => [variant.name, variant.sku, variant.barcode]),
+    ].some((value) => value?.toLowerCase().includes(query))).slice(0, 20);
+  }, [products, searchQuery]);
 
   // Cart Management
   const handleAddToCart = (item: Omit<CartItem, 'id' | 'lineTotal'>) => {
@@ -287,6 +241,8 @@ export function App() {
       lineTotal: item.unitPrice * item.quantity,
     };
     setCartItems((prev) => [...prev, newItem]);
+    setItemSearchOpen(false);
+    setSearchQuery('');
   };
 
   const handleUpdateQuantity = (cartItemId: string, delta: number) => {
@@ -321,29 +277,35 @@ export function App() {
 
   // Retail Barcode Resolution Engine (Works for Camera Scanner & USB Barcode Guns)
   const handleBarcodeDetected = useCallback((code: string) => {
+    if (retailLocked || isCheckoutOpen) return;
     const clean = code.trim().toLowerCase();
     let foundProduct: Product | null = null;
     let foundVariant: ProductVariant | undefined = undefined;
 
-    for (const p of products) {
-      if (p.barcode?.toLowerCase() === clean || p.sku?.toLowerCase() === clean) {
-        foundProduct = p;
-        foundVariant = p.variants?.[0];
+    for (const product of products) {
+      const variant = product.variants.find((entry) => entry.barcode?.toLowerCase() === clean || entry.sku?.toLowerCase() === clean);
+      if (variant) {
+        foundProduct = product;
+        foundVariant = variant;
         break;
       }
-      for (const v of p.variants || []) {
-        if (v.barcode?.toLowerCase() === clean || v.sku?.toLowerCase() === clean) {
-          foundProduct = p;
-          foundVariant = v;
-          break;
-        }
-      }
-      if (foundProduct) break;
     }
 
-    if (foundProduct) {
+    if (!foundProduct) {
+      foundProduct = products.find((product) => product.barcode?.toLowerCase() === clean || product.sku?.toLowerCase() === clean) ?? null;
+      const variants = foundProduct?.variants.filter((variant) => variant.isActive) ?? [];
+      if (foundProduct?.isActive && variants.length > 1) {
+        setActiveModalProduct(foundProduct);
+        return;
+      }
+      foundVariant = variants[0] ?? foundProduct?.variants[0];
+    }
+
+    if (foundProduct?.isActive && foundVariant?.isActive !== false) {
+      setApiError(null);
+      setLastScan({ productId: foundProduct.id, variantId: foundVariant?.id });
       const unitPrice = foundVariant ? foundVariant.price : foundProduct.basePrice;
-      const mrp = foundVariant?.mrp || foundProduct.mrp || unitPrice * 1.3;
+      const mrp = foundVariant?.mrp ?? foundProduct.mrp;
 
       // Check if already in cart -> increment quantity
       setCartItems((prev) => {
@@ -379,46 +341,63 @@ export function App() {
         return [...prev, newItem];
       });
 
-      setOrderSuccessMessage(`✓ Scanned: ${foundProduct.name}${foundVariant ? ` (${foundVariant.name})` : ''} - ₹${unitPrice}`);
+      setOrderSuccessMessage(`Added ${foundProduct.name}${foundVariant ? ` · ${foundVariant.name}` : ''}`);
       setTimeout(() => setOrderSuccessMessage(null), 3000);
     } else {
-      setApiError(`Barcode "${code}" not found in textile catalog.`);
-      setTimeout(() => setApiError(null), 3500);
+      setOrderSuccessMessage(null);
+      setApiError(`Barcode "${code}" is unavailable or was not found.`);
     }
-  }, [products]);
+  }, [products, retailLocked, isCheckoutOpen]);
 
   // Global Hardware Barcode Gun Keydown Listener (HID Keyboard Emulation)
   useEffect(() => {
     let barcodeBuffer = '';
-    let lastKeyTime = Date.now();
+    let lastKeyTime = 0;
+    let prefixedScan = false;
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
-      if (isInput && !target.classList.contains('main-ref-search-input')) {
-        return; // Don't intercept when user is typing in regular modals
-      }
-
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (activeModalProduct || isLoginModalOpen || activeNav !== 'new-order') return;
       const now = Date.now();
-      if (now - lastKeyTime > 160) {
-        barcodeBuffer = ''; // Reset buffer if keystrokes are slow
+      if (now - lastKeyTime > (prefixedScan ? 500 : 160)) {
+        barcodeBuffer = '';
+        prefixedScan = false;
       }
       lastKeyTime = now;
 
-      if (e.key === 'Enter') {
-        if (barcodeBuffer.trim().length >= 3) {
-          handleBarcodeDetected(barcodeBuffer.trim());
-          barcodeBuffer = '';
-          e.preventDefault();
-        }
-      } else if (e.key.length === 1) {
-        barcodeBuffer += e.key;
+      // A keyboard-wedge scanner configured with an F9 prefix can scan from
+      // customer and payment fields without typing barcode digits into them.
+      if (event.key === 'F9') {
+        prefixedScan = true;
+        barcodeBuffer = '';
+        event.preventDefault();
+        return;
+      }
+      const target = event.target as HTMLElement;
+      const isEditing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable;
+      if ((!prefixedScan && isEditing) || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) {
+        barcodeBuffer = '';
+        prefixedScan = false;
+        return;
+      }
+
+      if (event.key === 'Enter') {
+        const code = barcodeBuffer.trim();
+        if (prefixedScan || code.length >= 3) event.preventDefault();
+        if (code.length >= 3) handleBarcodeDetected(code);
+        barcodeBuffer = '';
+        prefixedScan = false;
+      } else if (event.key.length === 1) {
+        barcodeBuffer += event.key;
+        if (prefixedScan) event.preventDefault();
+      } else if (event.key !== 'Shift') {
+        barcodeBuffer = '';
+        prefixedScan = false;
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleBarcodeDetected]);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [handleBarcodeDetected, activeModalProduct, isLoginModalOpen, activeNav]);
 
   // Wireless Mobile Scanner Event Listener (Instant Phone-to-Counter Billing Sync)
   useEffect(() => {
@@ -429,8 +408,7 @@ export function App() {
         barcode: payload.barcode,
         time: Date.now(),
       });
-      setOrderSuccessMessage(`📱 Phone Scanned: ${payload.productName || payload.barcode} added to bill`);
-      setTimeout(() => setOrderSuccessMessage(null), 4000);
+
     });
     return () => {
       unsubscribe();
@@ -557,13 +535,6 @@ export function App() {
   };
 
   const handleOpenCheckout = async (targetTable?: RestaurantTable | null, targetOrder?: Order | null) => {
-    // If Counter / Retail mode: opens specialized retail checkout modal
-    if (orderType !== 'DINE_IN' && !targetTable && !targetOrder) {
-      if (cartItems.length === 0 && !runningOrder) return;
-      setIsRetailCheckoutOpen(true);
-      return;
-    }
-
     // If Dine-in: if there are unsent items in cart, send them as KOT first so kitchen & bill have all items
     if (orderType === 'DINE_IN' && cartItems.length > 0) {
       await handleConfirmOrder();
@@ -644,133 +615,23 @@ export function App() {
     }
   };
 
-  // Handler: Modify, reduce quantity, or void a kitchen-confirmed item on a running table order
-  const handleModifyRunningItem = async (
-    orderItem: OrderItem,
-    newQty: number,
-    reason: string,
-    newNotes?: string
-  ) => {
-    if (!runningOrder) return;
-
-    const orderItems = runningOrder.items || [];
-
-    // Case 1: If order only has 1 item and user sets quantity to 0, void the whole order and free table
-    if (newQty === 0 && orderItems.length <= 1) {
-      try {
-        await posApiClient.updateOrderStatus(runningOrder.id, 'CANCELLED', reason);
-      } catch (err) {
-        console.warn('Failed to update order status to CANCELLED on backend:', err);
-      }
-      const matchedTable = tables.find(
-        (t) => t.tableNumber.toLowerCase() === selectedTableNumber.toLowerCase()
-      );
-      if (matchedTable) {
-        await handleCloseTable(matchedTable, `Item voided: ${reason}`);
-      } else {
-        setRunningOrder(null);
-        setSelectedTableNumber('');
-        await Promise.all([loadTables(), loadAllOrders()]);
-      }
-      setOrderSuccessMessage(`Item voided. Table ${selectedTableNumber} order cancelled and table released.`);
-      setTimeout(() => setOrderSuccessMessage(null), 5000);
-      return;
-    }
-
-    // Case 2: Update item quantity or notes in running order
-    const remainingItemsPayload: Array<{
-      productId: string;
-      variantId?: string;
-      addOnIds?: string[];
-      quantity: number;
-      itemNotes?: string;
-    }> = [];
-
-    for (const it of orderItems) {
-      if (it.id === orderItem.id) {
-        if (newQty === 0) {
-          // Skip/remove this item (voided)
-          continue;
-        }
-        const matchedProduct = products.find(
-          (p) => p.name.toLowerCase() === it.productNameSnapshot.toLowerCase()
-        );
-        const resolvedProductId = it.productId || it.product?.id || matchedProduct?.id || '';
-        const matchedVariant = matchedProduct?.variants?.find(
-          (v) => v.name.toLowerCase() === (it.variantNameSnapshot || '').toLowerCase()
-        );
-        const resolvedVariantId = it.variantId || it.variant?.id || matchedVariant?.id;
-
-        remainingItemsPayload.push({
-          productId: resolvedProductId,
-          variantId: resolvedVariantId,
-          addOnIds: it.addOns
-            ? it.addOns.map((a) => a.addOn?.id || a.id || '').filter(Boolean)
-            : [],
-          quantity: newQty,
-          itemNotes: newNotes !== undefined ? newNotes : it.itemNotes,
-        });
-      } else {
-        const matchedProduct = products.find(
-          (p) => p.name.toLowerCase() === it.productNameSnapshot.toLowerCase()
-        );
-        const resolvedProductId = it.productId || it.product?.id || matchedProduct?.id || '';
-        const matchedVariant = matchedProduct?.variants?.find(
-          (v) => v.name.toLowerCase() === (it.variantNameSnapshot || '').toLowerCase()
-        );
-        const resolvedVariantId = it.variantId || it.variant?.id || matchedVariant?.id;
-
-        remainingItemsPayload.push({
-          productId: resolvedProductId,
-          variantId: resolvedVariantId,
-          addOnIds: it.addOns
-            ? it.addOns.map((a) => a.addOn?.id || a.id || '').filter(Boolean)
-            : [],
-          quantity: it.quantity,
-          itemNotes: it.itemNotes,
-        });
-      }
-    }
-
-    try {
-      const updatedOrder = await posApiClient.updateOrderItems(runningOrder.id, remainingItemsPayload);
-      setRunningOrder(updatedOrder);
-
-      if (selectedTableNumber) {
-        const updatedTables = tables.map((t) =>
-          t.tableNumber.toLowerCase() === selectedTableNumber.toLowerCase()
-            ? {
-                ...t,
-                currentTotal: updatedOrder.totalAmount,
-                amountDue: updatedOrder.totalAmount,
-              }
-            : t
-        );
-        setTables(updatedTables);
-        saveTables(updatedTables);
-      }
-
-      setOrderSuccessMessage(
-        newQty === 0
-          ? `Voided "${orderItem.productNameSnapshot}". Kitchen modification slip generated!`
-          : `Updated "${orderItem.productNameSnapshot}" to ${newQty} pcs. Kitchen modification slip generated!`
-      );
-      await Promise.all([loadTables(), loadAllOrders()]);
-      setTimeout(() => setOrderSuccessMessage(null), 5000);
-    } catch (err: unknown) {
-      throw new Error(err instanceof Error ? err.message : 'Failed to update order items');
-    }
-  };
-
-  // Handle "New Order" action: reset to starting Dine-in tables screen
+  // Reset the register for the next sale
   const handleNewOrder = () => {
+    if (isSubmitting || retailBusy || isCheckoutOpen) return;
+    if (!retailInvoice && cartItems.length > 0 && !window.confirm('Discard the current bill and start a new one?')) return;
     setActiveNav('new-order');
-    setOrderType('DINE_IN');
+    setIsSidebarOpen(false);
+    setOrderType('COUNTER');
+    setManualBarcodeCode('');
     setSelectedTableNumber('');
     setRunningOrder(null);
     handleClearCart();
     setSearchQuery('');
-    setSelectedCategoryId('cat-all');
+    setItemSearchOpen(false);
+    setLastScan(null);
+    setRetailInvoice('');
+    setRetailSaleSequence((sequence) => sequence + 1);
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#register-barcode')?.focus());
     setOrderSuccessMessage(null);
     setApiError(null);
   };
@@ -778,6 +639,12 @@ export function App() {
   // Global POS Terminal Keyboard Shortcuts (F2: New Bill, F4: Focus Scan)
   useEffect(() => {
     const handleGlobalShortcuts = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isSidebarOpen) {
+        setIsSidebarOpen(false);
+        document.querySelector<HTMLButtonElement>('.header-hamburger-btn')?.focus();
+        return;
+      }
+      if (e.defaultPrevented || isLoginModalOpen || retailBusy || isCheckoutOpen || activeModalProduct) return;
       if (e.key === 'F2') {
         e.preventDefault();
         handleNewOrder();
@@ -792,19 +659,7 @@ export function App() {
     };
     window.addEventListener('keydown', handleGlobalShortcuts);
     return () => window.removeEventListener('keydown', handleGlobalShortcuts);
-  }, []);
-
-  // Handle Order Type Switching (Dine-in <-> Takeaway <-> Counter)
-  // Preserves already added cart items so staff can convert order type before sending to kitchen!
-  const handleOrderTypeChange = (newType: OrderType) => {
-    setOrderType(newType);
-    if (newType !== 'DINE_IN') {
-      // Unlink table & running order when switching to Takeaway or Counter,
-      // while keeping all existing cart items intact
-      setSelectedTableNumber('');
-      setRunningOrder(null);
-    }
-  };
+  });
 
   // Handler: Send KOT to Kitchen without collecting payment (Requirement 2)
   // Keeps all items under the same running table visit & bill, allows staff to add more items later!
@@ -1049,7 +904,7 @@ export function App() {
   // Toggle Fullscreen helper
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
+      document.documentElement.requestFullscreen?.().catch(() => {});
     } else {
       document.exitFullscreen().catch(() => {});
     }
@@ -1091,7 +946,7 @@ export function App() {
   if (isMobileScannerMode) {
     return (
       <MobileScannerApp
-        products={products.length > 0 ? products : MOCK_PRODUCTS}
+        products={products}
         onExit={() => {
           if (typeof window !== 'undefined') {
             const url = new URL(window.location.href);
@@ -1102,50 +957,6 @@ export function App() {
       />
     );
   }
-
-  // Derive live floor-plan state for a table (shared by legend counts + cards)
-  const getTableState = (tbl: RestaurantTable) => {
-    // A table is occupied ONLY if it has an active, unpaid order currently running
-    const isExplicitlyOccupied =
-      tbl.status === 'RUNNING' ||
-      tbl.status === 'OCCUPIED' ||
-      tbl.status === 'BILL_REQUESTED' ||
-      tbl.status === 'PAYMENT_DUE';
-
-    const activeOrder = isExplicitlyOccupied
-      ? allOrders.find(
-          (o) =>
-            o.orderType === 'DINE_IN' &&
-            o.status !== 'COMPLETED' &&
-            o.status !== 'CANCELLED' &&
-            (o.id === tbl.currentOrderId ||
-              (tbl.currentOrderId ? false : (o.tableId === tbl.id || o.tableNumber === tbl.tableNumber)))
-        )
-      : undefined;
-
-    // Settled tables (PAID_CLEARING or ₹0 balance) are AVAILABLE
-    const isOccupied =
-      tbl.status !== 'PAID_CLEARING' &&
-      tbl.status !== 'AVAILABLE' &&
-      isExplicitlyOccupied &&
-      Boolean(activeOrder || (tbl.amountDue && tbl.amountDue > 0));
-
-    const isReserved = !isOccupied && (tbl.status as string) === 'RESERVED';
-
-    return { activeOrder, isOccupied, isReserved };
-  };
-
-  const _tableCounts = tables.reduce(
-    (acc, tbl) => {
-      const s = getTableState(tbl);
-      if (s.isOccupied) acc.occupied += 1;
-      else if (s.isReserved) acc.reserved += 1;
-      else acc.available += 1;
-      return acc;
-    },
-    { available: 0, occupied: 0, reserved: 0 }
-  );
-  void _tableCounts;
 
   return (
     <div className="pos-app-layout">
@@ -1158,7 +969,6 @@ export function App() {
         />
       )}
 
-      {/* TOP HEADER: Matches exact Reference Image */}
       <header className="pos-ref-top-header">
         {/* Left: Brand Logo & Hamburger */}
         <div className="pos-header-left">
@@ -1169,6 +979,7 @@ export function App() {
             title={isSidebarOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
             aria-label="Toggle navigation menu"
             aria-expanded={isSidebarOpen}
+            aria-controls="register-navigation"
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -1182,225 +993,41 @@ export function App() {
           </div>
 
           <div className="brand-text-block">
-            <div className="brand-main-title" style={{ fontSize: '1.25rem', fontWeight: 900, letterSpacing: '0.04em' }}>KRUNNEX</div>
+            <div className="brand-main-title">KRUNNEX</div>
           </div>
-        </div>
-
-        {/* Center: Retail Quick Action Tools */}
-        <div className="pos-header-center-modes" role="tablist" aria-label="Retail Tools">
-          <button
-            type="button"
-            className="mode-pill-btn camera-btn"
-            onClick={() => setIsCameraModalOpen(true)}
-            title="Scan tag with Phone/Tablet Camera"
-          >
-            <IconCamera size={16} />
-            <span>Camera Scan</span>
-          </button>
-
-          <button
-            type="button"
-            className="mode-pill-btn mobile-scanner-btn"
-            onClick={() => setIsMobilePairModalOpen(true)}
-            title="Connect Phone as Wireless Handheld Scanner Gun"
-            style={{
-              background: '#064e3b',
-              color: '#6ee7b7',
-              borderColor: '#059669',
-            }}
-          >
-            <IconPhone size={15} />
-            <span>Mobile Scanner</span>
-          </button>
-
-          <button
-            type="button"
-            className="mode-pill-btn studio-btn"
-            onClick={() => setIsBarcodeStudioOpen(true)}
-            title="Generate & Print 50x25mm Barcode Stickers"
-          >
-            <IconTag size={16} />
-            <span>Barcode Studio</span>
-          </button>
-
-          <button
-            type="button"
-            className="mode-pill-btn inventory-btn"
-            onClick={() => {
-              if (activeNav === 'admin') {
-                loadCatalog();
-                setActiveNav('new-order');
-              } else {
-                setActiveNav('admin');
-              }
-            }}
-            title="Create Categories, Add Products & Manage Inventory"
-            style={{
-              background: activeNav === 'admin' ? '#064e3b' : '#f8fafc',
-              color: activeNav === 'admin' ? '#6ee7b7' : '#334155',
-              borderColor: activeNav === 'admin' ? '#059669' : '#cbd5e1',
-            }}
-          >
-            <span>📦</span>
-            <span>{activeNav === 'admin' ? '← Back to POS' : '+ Add Products'}</span>
-          </button>
-
-          <button
-            type="button"
-            className="mode-pill-btn returns-btn"
-            onClick={() => setIsReturnsModalOpen(true)}
-            title="Size / Item Exchanges & Store Credit"
-          >
-            <IconSync size={16} />
-            <span>Returns / Exchanges</span>
-          </button>
-
-          <button
-            type="button"
-            className="mode-pill-btn reports-btn"
-            onClick={() => setIsDailyReportOpen(true)}
-            title="Day-end Daily Sales Closing Z-Report"
-          >
-            <IconChart size={16} />
-            <span>Daily Sales (Z)</span>
-          </button>
-        </div>
-
-        {/* Right: Counter Status, New Bill, Live Invoices, Admin, Printer, Fullscreen, Cashier JD */}
-        <div className="pos-header-right-actions">
-          {/* Counter Status */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: '#ecfdf5', borderRadius: '8px', border: '1px solid #a7f3d0', fontSize: '0.78rem', color: '#065f46', fontWeight: 700 }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }}></span>
-            <span>Counter #01</span>
-          </div>
-
-          {/* + New Bill Button */}
-          <button
-            type="button"
-            className="header-ref-new-order-btn"
-            onClick={handleNewOrder}
-            title="Start fresh bill for next customer"
-            aria-label="Start New Order"
-          >
-            <span className="plus-icon"><IconPlus size={16} /></span>
-            <span>New Bill</span>
-          </button>
-
-          {/* Live Invoices Button */}
-          <button
-            type="button"
-            className={`header-ref-live-orders-btn ${activeNav === 'running-orders' ? 'active' : ''} ${runningOrdersCount > 0 ? 'has-live' : ''}`}
-            onClick={() => {
+          <nav className="register-header-nav" aria-label="Register views">
+            <button type="button" aria-current={activeNav === 'new-order' ? 'page' : undefined} onClick={() => {
+              if (activeNav === 'admin') void loadCatalog();
+              setActiveNav('new-order');
+            }}>Register</button>
+            <button type="button" aria-current={activeNav === 'running-orders' ? 'page' : undefined} onClick={() => {
               setActiveNav('running-orders');
-              loadAllOrders();
-            }}
-            title="View Live Today's Invoices"
-            aria-label={`Live Orders: ${runningOrdersCount} active`}
-          >
-            <span className="live-icon" aria-hidden="true"></span>
-            <span className="live-text">Invoices</span>
-            {runningOrdersCount > 0 && <span className="live-count-badge">{runningOrdersCount}</span>}
-          </button>
+              void loadAllOrders();
+            }}>Invoices</button>
+          </nav>
+        </div>
 
-          {/* Admin & Inventory Toggle Button */}
-          <button
-            type="button"
-            className={`header-icon-pill-btn ${activeNav === 'admin' ? 'active' : ''}`}
-            onClick={() => {
-              if (activeNav === 'admin') {
-                loadCatalog();
-                setActiveNav('new-order');
-              } else {
-                setActiveNav('admin');
-              }
-            }}
-            title={activeNav === 'admin' ? 'Back to POS Cashier' : 'Open Admin & Inventory Management'}
-            aria-label="Admin & Inventory Management"
-            style={{
-              fontWeight: 700,
-              fontSize: '0.8rem',
-              padding: '0 12px',
-              width: 'auto',
-              background: activeNav === 'admin' ? '#0f172a' : '#f1f5f9',
-              color: activeNav === 'admin' ? '#ffffff' : '#0f172a',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            {activeNav === 'admin' ? (
-              <>
-                <IconShoppingBag size={15} />
-                <span>Back to POS</span>
-              </>
-            ) : (
-              <>
-                <span>📦</span>
-                <span>Inventory &amp; Stock</span>
-              </>
-            )}
+        <div className="pos-header-right-actions">
+          {authUser ? (
+            <span className="cashier-session">{authUser.name}</span>
+          ) : (
+            <button type="button" className="register-sign-in" onClick={() => setIsLoginModalOpen(true)}>Sign in</button>
+          )}
+          <button type="button" className="header-ref-new-order-btn" onClick={handleNewOrder} disabled={retailBusy} aria-keyshortcuts="F2">
+            <IconPlus size={16} />
+            <span>New sale</span>
+            <kbd>F2</kbd>
           </button>
-
-          {/* Thermal Printer Hardware Settings */}
-          <button
-            type="button"
-            className="header-icon-pill-btn"
-            onClick={() => setIsPrinterModalOpen(true)}
-            title="Thermal Printer & Hardware Settings"
-            aria-label="Thermal Printer & Hardware Settings"
-          >
-            <IconPrinter size={16} />
-          </button>
-
-          {/* Toggle Fullscreen Button */}
-          <button
-            type="button"
-            className="header-icon-pill-btn"
-            onClick={handleToggleFullscreen}
-            title="Toggle Fullscreen"
-            aria-label="Toggle Fullscreen"
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15 3 21 3 21 9"></polyline>
-              <polyline points="9 21 3 21 3 15"></polyline>
-              <line x1="21" y1="3" x2="14" y2="10"></line>
-              <line x1="3" y1="21" x2="10" y2="14"></line>
-            </svg>
-          </button>
-
-          {/* Cashier Profile Pill */}
-          <div className="header-cashier-pill">
-            <div className="cashier-avatar-jd">JD</div>
-            <div className="cashier-meta">
-              <div className="cashier-name-text">John Doe</div>
-              <div className="cashier-role-text">Cashier</div>
-            </div>
-          </div>
         </div>
       </header>
-
-      {/* Success or Error Alert Toasts */}
-      {orderSuccessMessage && (
-        <div className="topbar-success-alert" role="status">
-          ✓ {orderSuccessMessage}
-        </div>
-      )}
-
-      {apiError && (
-        <div className="topbar-error-alert" role="alert">
-          ⚠ {apiError}
-          <button type="button" className="retry-btn" onClick={loadCatalog}>
-            Retry
-          </button>
-        </div>
-      )}
 
       {/* MAIN CONTAINER: LEFT SIDEBAR + CENTER (CATALOG/TABLES) + RIGHT CART */}
       <div className="pos-ref-main-container">
         {/* 1. LEFT NAVIGATION SIDEBAR (Boutique Retail Navigation + Collections) */}
         <aside
           className={`pos-sidebar ${isSidebarOpen ? 'open' : ''}`}
-          aria-label="Navigation Sidebar"
+          aria-label="Register navigation"
+          id="register-navigation"
         >
           {/* Close Button for mobile / drawer */}
           <div className="sidebar-mobile-header">
@@ -1422,31 +1049,16 @@ export function App() {
           <div className="sidebar-system-nav" style={{ paddingTop: '8px' }}>
             <button
               type="button"
-              className={`sidebar-nav-btn ${activeNav === 'new-order' && billingMode === 'scan' ? 'active' : ''}`}
+              className={`sidebar-nav-btn ${activeNav === 'new-order' ? 'active' : ''}`}
+              aria-current={activeNav === 'new-order' ? 'page' : undefined}
               onClick={() => {
+                if (activeNav === 'admin') void loadCatalog();
                 setActiveNav('new-order');
-                setBillingMode('scan');
                 setIsSidebarOpen(false);
               }}
-              title="Quick Barcode Scanner Billing"
-            >
-              <span className="sidebar-nav-icon"><IconBarcode size={17} /></span>
-              <span className="sidebar-nav-label">Barcode Billing</span>
-            </button>
-
-            <button
-              type="button"
-              className={`sidebar-nav-btn ${activeNav === 'new-order' && billingMode === 'catalog' ? 'active' : ''}`}
-              onClick={() => {
-                setActiveNav('new-order');
-                setBillingMode('catalog');
-                setSelectedCategoryId('cat-all');
-                setIsSidebarOpen(false);
-              }}
-              title="Browse Product Collections"
             >
               <span className="sidebar-nav-icon"><IconShoppingBag size={17} /></span>
-              <span className="sidebar-nav-label">Browse Catalog</span>
+              <span className="sidebar-nav-label">Register</span>
             </button>
 
             <button
@@ -1457,6 +1069,7 @@ export function App() {
                 loadAllOrders();
                 setIsSidebarOpen(false);
               }}
+              aria-current={activeNav === 'running-orders' ? 'page' : undefined}
               title="View Today's Invoices"
             >
               <span className="sidebar-nav-icon"><IconOrders size={17} /></span>
@@ -1489,7 +1102,7 @@ export function App() {
               title="Garment Returns & Size Exchanges"
             >
               <span className="sidebar-nav-icon"><IconSync size={17} /></span>
-              <span className="sidebar-nav-label">Returns & Exch.</span>
+              <span className="sidebar-nav-label">Returns / Exchanges</span>
             </button>
 
             <button
@@ -1502,7 +1115,7 @@ export function App() {
               title="Print Thermal Barcode Stickers (50x25mm)"
             >
               <span className="sidebar-nav-icon"><IconTag size={17} /></span>
-              <span className="sidebar-nav-label">Print Labels</span>
+              <span className="sidebar-nav-label">Barcode Studio</span>
             </button>
 
             <button
@@ -1512,87 +1125,47 @@ export function App() {
                 setActiveNav('admin');
                 setIsSidebarOpen(false);
               }}
+              aria-current={activeNav === 'admin' ? 'page' : undefined}
               title="Inventory & Product Management"
             >
               <span className="sidebar-nav-icon"><IconSettings size={17} /></span>
-              <span className="sidebar-nav-label">Admin & Stock</span>
+              <span className="sidebar-nav-label">Inventory</span>
             </button>
           </div>
 
-          {/* Divider */}
-          <div className="sidebar-menu-divider" style={{ margin: '10px 14px' }}></div>
-
-          {/* Section Heading: Collections */}
-          <div style={{ padding: '0 16px 6px', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', color: '#94a3b8', textTransform: 'uppercase' }}>
-            Collections
-          </div>
-
-          {/* Categories Section */}
-          <div className="sidebar-categories-group">
-            {categories.map((cat) => {
-              const isSelected = activeNav === 'new-order' && billingMode === 'catalog' && selectedCategoryId === cat.id;
-              const catLabel = cat.id === 'cat-all' ? 'All Items' : cat.name;
-
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={`sidebar-cat-btn ${isSelected ? 'active' : ''}`}
-                  aria-pressed={isSelected}
-                  title={catLabel}
-                  onClick={() => {
-                    setSelectedCategoryId(cat.id);
-                    setBillingMode('catalog');
-                    setActiveNav('new-order');
-                    setIsSidebarOpen(false);
-                  }}
-                >
-                  <span className="sidebar-cat-icon"><CategoryIcon name={cat.id === 'cat-all' ? 'all' : cat.name} size={17} /></span>
-                  <span className="sidebar-cat-label">{catLabel}</span>
-                </button>
-              );
-            })}
-
-            <button
-              type="button"
-              className="sidebar-cat-btn"
-              style={{
-                color: '#047857',
-                fontWeight: 700,
-                border: '1px dashed #a7f3d0',
-                background: '#ecfdf5',
-                marginTop: '6px',
-              }}
-              onClick={() => {
-                setActiveNav('admin');
-                setIsSidebarOpen(false);
-              }}
-              title="Add New Category or Product"
-            >
-              <span className="sidebar-cat-icon">➕</span>
-              <span className="sidebar-cat-label">+ Add Category / Item</span>
+          <div className="sidebar-system-nav register-device-tools">
+            <button type="button" className="sidebar-nav-btn" onClick={() => { setIsPrinterModalOpen(true); setIsSidebarOpen(false); }}>
+              <IconPrinter size={17} /> Printer settings
+            </button>
+            <button type="button" className="sidebar-nav-btn" onClick={handleToggleFullscreen}>
+              <IconSettings size={17} /> Fullscreen
             </button>
           </div>
 
-          {/* Register Status & Logout at bottom */}
-          <div className="sidebar-bottom-action" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ padding: '6px 12px', background: '#f1f5f9', borderRadius: '8px', fontSize: '0.75rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }}></span>
-              <span><strong>Counter #01</strong> · Ready</span>
-            </div>
+          <div className="sidebar-bottom-action">
             <button
               type="button"
               className="sidebar-logout-ref-btn"
               onClick={() => {
-                if (window.confirm('Do you want to log out of Krunnex POS?')) {
-                  handleClearCart();
-                  setSelectedTableNumber('');
+                if (authUser) {
+                  if (window.confirm('Do you want to log out of Krunnex POS?')) {
+                    posApiClient.logout();
+                    setAuthUser(null);
+                    setProducts([]);
+                    handleClearCart();
+                    setRetailInvoice('');
+                    setRetailSaleSequence((sequence) => sequence + 1);
+                    setSelectedTableNumber('');
+                    setIsSidebarOpen(false);
+                  }
+                } else {
+                  setIsLoginModalOpen(true);
                   setIsSidebarOpen(false);
                 }
               }}
             >
               <span className="logout-icon"><IconLogout size={17} /></span>
-              <span>Logout</span>
+              <span>{authUser ? `Logout (${authUser.name.split(' ')[0]})` : 'Sign in'}</span>
             </button>
           </div>
         </aside>
@@ -1604,7 +1177,7 @@ export function App() {
           </div>
         ) : activeNav === 'running-orders' ? (
           <div className="pos-ref-center-content running-orders-body">
-            <RunningOrdersView
+            {authUser ? <RetailInvoicesView /> : <RunningOrdersView
               orders={allOrders}
               tables={tables}
               bills={bills}
@@ -1619,363 +1192,111 @@ export function App() {
               }}
               onCloseTable={handleCloseTable}
               onSwitchToNewOrder={handleNewOrder}
-            />
+            />}
           </div>
         ) : (
           <>
-            <main className="pos-ref-center-content boutique-billing-main">
-              {/* TOP DUAL-MODE HEADER TABS */}
-              <div className="billing-top-mode-row">
-                <div className="billing-mode-tabs" role="tablist">
-                  <button
-                    type="button"
-                    className={`billing-mode-tab-btn ${billingMode === 'scan' ? 'active' : ''}`}
-                    onClick={() => setBillingMode('scan')}
-                    role="tab"
-                    aria-selected={billingMode === 'scan'}
-                  >
-                    <span className="mode-tab-icon"><IconBarcode size={17} /></span>
-                    <span className="mode-tab-title">Barcode Scanner Billing</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`billing-mode-tab-btn ${billingMode === 'catalog' ? 'active' : ''}`}
-                    onClick={() => setBillingMode('catalog')}
-                    role="tab"
-                    aria-selected={billingMode === 'catalog'}
-                  >
-                    <span className="mode-tab-icon"><IconShoppingBag size={17} /></span>
-                    <span className="mode-tab-title">Browse Collections ({filteredProducts.length})</span>
-                  </button>
+            <main className="register-workspace">
+              <header className="register-workspace-heading">
+                <h1>Sell</h1>
+                <div className="register-scan-actions">
+                  <button type="button" disabled={retailLocked} onClick={() => setIsCameraModalOpen(true)}><IconCamera size={17} /> Camera Scan</button>
+                  <button type="button" disabled={retailLocked} onClick={() => setIsMobilePairModalOpen(true)}><IconPhone size={17} /> Pair phone</button>
                 </div>
+              </header>
+
+              <div className="register-toolbar register-scan-first">
+                <form className="register-field" onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!manualBarcodeCode.trim()) return;
+                  handleBarcodeDetected(manualBarcodeCode);
+                  setManualBarcodeCode('');
+                  event.currentTarget.querySelector('input')?.focus();
+                }}>
+                  <label htmlFor="register-barcode">Scan or enter barcode</label>
+                  <div className="register-scan-controls">
+                    <div className="register-input-shell">
+                      <IconBarcode size={19} />
+                      <input id="register-barcode" className="hero-scanner-input" value={manualBarcodeCode}
+                        onChange={(event) => setManualBarcodeCode(event.target.value)} placeholder="Barcode or SKU"
+                        autoComplete="off" aria-keyshortcuts="F4" disabled={retailLocked} />
+                      <kbd>F4</kbd>
+                    </div>
+                    <button type="submit" className="register-primary" disabled={retailLocked || !manualBarcodeCode.trim() || !products.length}>Add</button>
+                  </div>
+                </form>
+                <button type="button" className="register-clear-bill" disabled={retailLocked}
+                  aria-expanded={itemSearchOpen && !retailLocked} aria-controls="register-item-search"
+                  onClick={() => setItemSearchOpen((open) => !open)}>Find item</button>
               </div>
 
-              {billingMode === 'scan' ? (
-                /* ============================================================
-                   MODE A: DEDICATED BARCODE SCANNING HUB (CLEAN & FAST BILLING)
-                   ============================================================ */
-                <div className="barcode-scan-hub-view">
-                  {/* HERO SCANNER SEARCH DECK */}
-                  <div className="hero-scanner-deck">
-                    <div className="hero-scanner-input-wrap">
-                      <span className="hero-barcode-icon" aria-hidden="true">
-                        <IconBarcode size={24} />
-                      </span>
-                      <input
-                        type="text"
-                        className="hero-scanner-input"
-                        placeholder="Scan tag with Barcode Gun / Camera, or type barcode (e.g. KRN-BS-KNG-001) & Enter..."
-                        value={manualBarcodeCode}
-                        onChange={(e) => setManualBarcodeCode(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && manualBarcodeCode.trim()) {
-                            e.preventDefault();
-                            handleBarcodeDetected(manualBarcodeCode);
-                            setManualBarcodeCode('');
-                          }
-                        }}
-                        autoFocus
-                      />
-                      {manualBarcodeCode && (
-                        <button
-                          type="button"
-                          className="scanner-clear-btn"
-                          onClick={() => setManualBarcodeCode('')}
-                          title="Clear input"
-                        >
-                          ✕
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="hero-scan-submit-btn"
-                        onClick={() => {
-                          if (manualBarcodeCode.trim()) {
-                            handleBarcodeDetected(manualBarcodeCode);
-                            setManualBarcodeCode('');
-                          }
-                        }}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-                      >
-                        <IconEnter size={14} />
-                        <span>Add</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="hero-scan-submit-btn"
-                        onClick={() => setIsCameraModalOpen(true)}
-                        title="Scan garment tags using phone/webcam camera"
-                        style={{ background: '#047857', borderLeft: '1px solid rgba(255,255,255,0.25)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                      >
-                        <IconCamera size={15} />
-                        <span>Camera Scan</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="hero-scan-submit-btn"
-                        onClick={() => setIsMobilePairModalOpen(true)}
-                        title="Pair phone as wireless handheld barcode gun"
-                        style={{ background: '#1e40af', borderLeft: '1px solid rgba(255,255,255,0.25)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                      >
-                        <IconPhone size={15} />
-                        <span>Mobile Scanner</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* EMPTY STATE / READY TO BILL */}
-                  {cartItems.length === 0 ? (
-                    <div className="scanner-ready-empty-card">
-                      <div className="ready-badge-pill">● Scanner Ready</div>
-                      <div className="ready-icon-big" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '76px', height: '76px', borderRadius: '50%', background: '#ecfdf5', color: '#047857', border: '2px solid #a7f3d0', margin: '0 auto 16px' }}>
-                        <IconBarcode size={44} />
-                      </div>
-                      <h2 className="ready-title">Ready for Garment Scanning</h2>
-                      <p className="ready-subtitle">
-                        Point your handheld USB barcode scanner gun at any garment price tag, or click <strong>Camera Scan</strong> to scan using phone/tablet camera. Items will be ringed up immediately into the bill.
-                      </p>
-
-                      <div className="ready-bottom-switch">
-                        <span>Prefer visual photos?</span>
-                        <button
-                          type="button"
-                          className="ready-switch-catalog-btn"
-                          onClick={() => setBillingMode('catalog')}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                        >
-                          <IconShoppingBag size={16} />
-                          <span>Browse Full Product Collections</span>
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    /* SCANNED ITEMS ACTIVE DECK */
-                    <div className="scanned-items-active-deck">
-                      <div className="scanned-deck-header">
-                        <div className="deck-title-box">
-                          <h3 className="deck-title">Scanned Garment Tags ({cartItems.length} lines)</h3>
-                          <span className="deck-sub">Ringing up into active bill · Staff: Cashier</span>
-                        </div>
-                        <div className="deck-total-pill">
-                          <span>Total: </span>
-                          <strong>₹{cartItems.reduce((acc, it) => acc + it.lineTotal, 0).toLocaleString('en-IN')}</strong>
-                        </div>
-                      </div>
-
-                      <div className="scanned-cards-list">
-                        {cartItems.map((item) => (
-                          <div key={item.id} className="scanned-garment-card">
-                            <img
-                              src={item.product.imageUrl || 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=500&auto=format&fit=crop&q=80'}
-                              alt={item.product.name}
-                              className="garment-card-thumb"
-                            />
-                            <div className="garment-card-info">
-                              <div className="garment-card-name">{item.product.name}</div>
-                              <div className="garment-card-tags">
-                                {item.selectedVariant && (
-                                  <span className="garment-tag-pill variant-pill">{item.selectedVariant.name}</span>
-                                )}
-                                {item.product.fabric && (
-                                  <span className="garment-tag-pill fabric-pill">{item.product.fabric}</span>
-                                )}
-                                <span className="garment-tag-pill sku-pill">{item.product.sku || item.product.barcode}</span>
-                              </div>
-                            </div>
-
-                            <div className="garment-card-pricing">
-                              {item.mrp && item.mrp > item.unitPrice && (
-                                <span className="garment-mrp-strike">MRP ₹{item.mrp.toLocaleString('en-IN')}</span>
-                              )}
-                              <span className="garment-unit-price">₹{item.unitPrice.toLocaleString('en-IN')}</span>
-                            </div>
-
-                            <div className="garment-card-quantity">
-                              <button
-                                type="button"
-                                className="qty-adj-btn minus"
-                                onClick={() => handleUpdateQuantity(item.id, -1)}
-                                title="Decrease quantity"
-                              >
-                                -
-                              </button>
-                              <span className="qty-adj-num">{item.quantity}</span>
-                              <button
-                                type="button"
-                                className="qty-adj-btn plus"
-                                onClick={() => handleUpdateQuantity(item.id, 1)}
-                                title="Increase quantity"
-                              >
-                                +
-                              </button>
-                            </div>
-
-                            <div className="garment-card-total">
-                              ₹{item.lineTotal.toLocaleString('en-IN')}
-                            </div>
-
-                            <button
-                              type="button"
-                              className="garment-card-remove-btn"
-                              onClick={() => handleRemoveItem(item.id)}
-                              title="Remove item"
-                            >
-                              🗑️
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* FAST SCAN NEXT ITEM CALLOUT */}
-                      <div className="fast-scan-next-callout">
-                        <span className="next-scan-icon">⚡</span>
-                        <span>Scan next garment tag with barcode gun or click test tags below to add more items.</span>
-                      </div>
-
-                      {/* QUICK TEST CHIPS BELOW LIST FOR EASY DEMO */}
-                      <div className="mini-demo-chips-row">
-                        <button type="button" className="mini-chip-btn" onClick={() => handleBarcodeDetected('KRN-BS-KNG-001')}>
-                          + 🛏️ King Egyptian Bedsheet
-                        </button>
-                        <button type="button" className="mini-chip-btn" onClick={() => handleBarcodeDetected('KRN-BC-DBU-006')}>
-                          + 🛌 Dabu Bed Cover
-                        </button>
-                        <button type="button" className="mini-chip-btn" onClick={() => handleBarcodeDetected('KRN-DP-CHD-021')}>
-                          + 🧣 Chanderi Silk Dupatta
-                        </button>
-                        <button type="button" className="mini-chip-btn" onClick={() => handleBarcodeDetected('KRN-KQ-DHR-025')}>
-                          + 🧸 Kids Cloud Dohar
-                        </button>
-                        <button type="button" className="mini-chip-btn" onClick={() => handleBarcodeDetected('KRN-KT-04Y-010')}>
-                          + 👘 Kids Mulmul Kurti
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                /* ============================================================
-                   MODE B: VISUAL PRODUCT CATALOG (BROWSE COLLECTIONS)
-                   ============================================================ */
-                <div className="catalog-or-tables-view">
-                  {/* Top Search Bar */}
-                  <div className="main-ref-search-row">
-                    <div className="main-ref-search-box">
-                      <span className="search-box-icon">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <circle cx="11" cy="11" r="8"></circle>
-                          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                      </span>
-                      <input
-                        type="search"
-                        placeholder="Search for bedsheets, dohars, dupattas, kurtis, SKU or barcode..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="main-ref-search-input"
-                        aria-label="Search items"
-                      />
-                      {searchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setSearchQuery('')}
-                          className="search-clear-btn"
-                          title="Clear search"
-                        >
-                          ✕
-                        </button>
-                      )}
-                      <span className="barcode-box-icon" title="Hardware Barcode Gun Active">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#047857" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M3 5v14"></path>
-                          <path d="M8 5v14"></path>
-                          <path d="M12 5v14"></path>
-                          <path d="M17 5v14"></path>
-                          <path d="M21 5v14"></path>
-                        </svg>
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Subheader: Category Title & Count */}
-                  <div className="main-ref-subheader-row">
-                    <div className="subheader-title-count">
-                      <h1 className="subheader-cat-title">
-                        {selectedCategoryId === 'cat-all'
-                          ? 'All Collections'
-                          : categories.find((c) => c.id === selectedCategoryId)?.name || 'Items'}
-                      </h1>
-                      <span className="subheader-count-bracket">({filteredProducts.length})</span>
-                    </div>
-
-                    <div className="subheader-controls">
-                      <button
-                        type="button"
-                        className="mode-pill-btn"
-                        onClick={() => setBillingMode('scan')}
-                        style={{ background: '#0f172a', color: '#ffffff', fontWeight: 600, fontSize: '0.8rem' }}
-                      >
-                        ⚡ Switch to Fast Barcode Scan Mode
-                      </button>
-                    </div>
-                  </div>
-
-                  {isLoading ? (
-                    <div className="loading-state">
-                      <p>Loading boutique catalog...</p>
-                    </div>
-                  ) : filteredProducts.length === 0 ? (
-                    <div className="no-products-view">
-                      <p>
-                        {apiError
-                          ? 'Unable to load catalog from server. Check backend connection.'
-                          : `No items found matching "${searchQuery}"`}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="product-cards-grid">
-                      {filteredProducts.map((product) => (
-                        <ProductCard
-                          key={product.id}
-                          product={product}
-                          onSelect={(p) => setActiveModalProduct(p)}
-                        />
-                      ))}
-                    </div>
-                  )}
+              {catalogError && (
+                <div className="register-catalog-notice" role="status">
+                  <span>{catalogError}</span>
+                  <button type="button" className="register-clear-bill" onClick={loadCatalog}>Reload items</button>
                 </div>
               )}
+              {isLoading && <p className="register-catalog-notice" role="status">Loading barcode records…</p>}
+              {itemSearchOpen && !retailLocked && (
+                <section id="register-item-search" className="register-item-search" aria-label="Find item">
+                  <label htmlFor="register-query">Search products</label>
+                  <input id="register-query" type="search" placeholder="Name, SKU or barcode" value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)} autoFocus />
+                  {searchQuery.trim() && (filteredProducts.length ? (
+                    <div className="register-search-results">
+                      {filteredProducts.map((product) => (
+                        <button type="button" key={product.id} aria-label={`Select ${product.name}`}
+                          onClick={() => setActiveModalProduct(product)}>{product.name}{product.sku && <small>{product.sku}</small>}</button>
+                      ))}
+                    </div>
+                  ) : <p>No matching products.</p>)}
+                </section>
+              )}
+
+              <CartPanel
+                items={cartItems}
+                runningOrder={runningOrder}
+                onUpdateQuantity={handleUpdateQuantity}
+                onRemoveItem={handleRemoveItem}
+                onClearCart={() => {
+                  handleNewOrder();
+                }}
+                isRetail={orderType !== 'DINE_IN'}
+                locked={retailLocked}
+                lastScan={lastScan}
+                backendCalculation={backendCalculation}
+                onOpenCheckout={() => void handleOpenCheckout()}
+              />
             </main>
 
-          {/* Right Sticky Cart Panel */}
-          <CartPanel
-            items={cartItems}
-            orderType={orderType}
-            onOrderTypeChange={handleOrderTypeChange}
-            selectedTableNumber={selectedTableNumber}
-            runningOrderId={runningOrder ? runningOrder.id : null}
-            runningOrder={runningOrder}
-            bill={activeRunningBill}
-            tableAmountDue={
-              tables.find((t) => t.tableNumber.toLowerCase() === selectedTableNumber.toLowerCase())?.amountDue
-            }
-            onCancelRunningOrder={() => setSelectedTableNumber('')}
-            onOpenTableModal={() => setSelectedTableNumber('')}
-            onUpdateQuantity={handleUpdateQuantity}
-            onRemoveItem={handleRemoveItem}
-            onClearCart={handleClearCart}
-            customerNotes={customerNotes}
-            onCustomerNotesChange={setCustomerNotes}
-            backendCalculation={backendCalculation}
-            onSendKOT={handleConfirmOrder}
-            onOpenCheckout={() => handleOpenCheckout()}
-            onReviewOrder={handleConfirmOrder}
-            onModifyRunningItem={handleModifyRunningItem}
-          />
         </>
       )}
+      <aside className="register-payment-column" hidden={activeNav !== 'new-order' || orderType === 'DINE_IN'}>
+        <RetailCheckoutPanel key={retailSaleSequence} cartItems={cartItems}
+          onSignIn={() => setIsLoginModalOpen(true)}
+          onBusyChange={setRetailBusy}
+          onCheckoutSuccess={(invoiceNumber) => {
+            setRetailInvoice(invoiceNumber);
+            setApiError(null);
+            setOrderSuccessMessage(null);
+            void loadAllOrders();
+          }}
+          onNextSale={handleNewOrder}
+        />
+      </aside>
     </div>
+
+      {(apiError || orderSuccessMessage || (catalogError && products.length > 0)) && (
+        <div className={`register-feedback ${apiError || catalogError ? 'register-feedback-warning' : ''}`}
+          role={apiError ? 'alert' : 'status'}>
+          {apiError || (catalogError && products.length > 0 ? catalogError : orderSuccessMessage)}
+          <button type="button" aria-label="Dismiss notification" onClick={() => {
+            setApiError(null);
+            setOrderSuccessMessage(null);
+            if (products.length > 0) setCatalogError('');
+          }}>×</button>
+        </div>
+      )}
 
       {/* Table Selector / Manager Modal */}
       <TableSelectorModal
@@ -2001,9 +1322,13 @@ export function App() {
       {/* Product Customization Modal */}
       {activeModalProduct && (
         <ProductModal
-          product={activeModalProduct}
+          product={orderType === 'DINE_IN' ? activeModalProduct : { ...activeModalProduct, addOns: [] }}
+          requireVariantSelection={orderType !== 'DINE_IN'}
           isOpen={Boolean(activeModalProduct)}
-          onClose={() => setActiveModalProduct(null)}
+          onClose={() => {
+            setActiveModalProduct(null);
+            requestAnimationFrame(() => document.querySelector<HTMLInputElement>(itemSearchOpen ? '#register-query' : '#register-barcode')?.focus());
+          }}
           onAddToCart={handleAddToCart}
         />
       )}
@@ -2050,6 +1375,17 @@ export function App() {
         onClose={() => setIsPrinterModalOpen(false)}
       />
 
+      {/* Node.js Backend Login Modal */}
+      <LoginModal
+        isOpen={isLoginModalOpen}
+        onClose={() => setIsLoginModalOpen(false)}
+        onLoginSuccess={(user) => {
+          setProducts([]);
+          setAuthUser(user);
+          loadCatalog();
+        }}
+      />
+
       {/* Phone Camera Barcode Scanner Modal */}
       <CameraBarcodeScannerModal
         isOpen={isCameraModalOpen}
@@ -2070,19 +1406,6 @@ export function App() {
         isOpen={isBarcodeStudioOpen}
         onClose={() => setIsBarcodeStudioOpen(false)}
         products={products}
-      />
-
-      {/* Retail Checkout & Settle Modal */}
-      <RetailCheckoutModal
-        isOpen={isRetailCheckoutOpen}
-        onClose={() => setIsRetailCheckoutOpen(false)}
-        cartItems={cartItems}
-        backendCalculation={backendCalculation}
-        onCheckoutSuccess={(data) => {
-          handleClearCart();
-          setOrderSuccessMessage(`✓ Bill #${data.invoiceNumber} paid via ${data.paymentMethod}! Receipt issued.`);
-          setTimeout(() => setOrderSuccessMessage(null), 4000);
-        }}
       />
 
       {/* Daily Sales Closing Z-Report Modal */}

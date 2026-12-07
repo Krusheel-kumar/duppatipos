@@ -203,7 +203,7 @@ export const CameraBarcodeScannerModal: React.FC<CameraBarcodeScannerModalProps>
 
       if (typeof window === 'undefined' || !navigator?.mediaDevices) {
         if (isMounted) {
-          setCameraError('Camera access not supported in this test or browser environment. Use simulated scan below.');
+          setCameraError('Camera access is unavailable. Enter the barcode below.');
         }
         return;
       }
@@ -295,7 +295,7 @@ export const CameraBarcodeScannerModal: React.FC<CameraBarcodeScannerModalProps>
               setCameraError(
                 errMsg.includes('NotAllowedError') || errMsg.includes('Permission')
                   ? 'Camera permission denied. Please allow camera access in browser address bar.'
-                  : `Webcam: ${errMsg}. You can still use the 1-click test buttons below!`
+                  : `Camera: ${errMsg}. Enter the barcode below.`
               );
             }
           }
@@ -304,7 +304,7 @@ export const CameraBarcodeScannerModal: React.FC<CameraBarcodeScannerModalProps>
         if (isMounted) {
           setCameraActive(false);
           const errMsg = initErr instanceof Error ? initErr.message : String(initErr);
-          setCameraError(`Scanner initialization: ${errMsg}. Use 1-click test buttons below.`);
+          setCameraError(`Scanner initialization: ${errMsg}. Enter the barcode below.`);
         }
       }
     };
@@ -384,7 +384,7 @@ export const CameraBarcodeScannerModal: React.FC<CameraBarcodeScannerModalProps>
                 Phone Camera Barcode Scanner
               </h3>
               <p style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
-                Point camera at tag or tap quick demo scan buttons
+                Point the camera at the barcode.
               </p>
             </div>
           </div>
@@ -668,8 +668,7 @@ export const CameraBarcodeScannerModal: React.FC<CameraBarcodeScannerModalProps>
           </button>
         </form>
 
-        {/* 1-Click Simulated Barcode Scan Buttons (For Client Presentations) */}
-        <div style={{ padding: '14px 20px', background: '#0f172a' }}>
+        {import.meta.env.DEV && <div style={{ padding: '14px 20px', background: '#0f172a' }}>
           <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#94a3b8', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <IconBarcode size={15} />
             <span>1-Click Quick Scan Buttons (Instant Demo Testing):</span>
@@ -747,7 +746,7 @@ export const CameraBarcodeScannerModal: React.FC<CameraBarcodeScannerModalProps>
               <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>KRN-CS-SET-017 • ₹999</div>
             </button>
           </div>
-        </div>
+        </div>}
 
         {/* Footer */}
         <div

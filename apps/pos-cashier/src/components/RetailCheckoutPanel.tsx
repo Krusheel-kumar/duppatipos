@@ -1,0 +1,238 @@
+import { useRef, useState } from 'react';
+import QRCode from 'qrcode';
+import { posApiClient, RetailInvoiceSaveError } from '../api/posApiClient';
+import type { CartItem } from '../types/pos';
+import { createRetailReceipt, type RetailInvoiceDetail } from '../utils/retailReceipt';
+import type { DigitalBillData } from './DigitalBillView';
+import { calculateRetailTotals, roundMoney } from '../utils/retailTotals';
+import { ReceiptSlipModal } from './ReceiptSlipModal';
+
+type PaymentMethod = 'CASH' | 'UPI' | 'CARD';
+type Payment = { method: PaymentMethod; amount: number; referenceNo?: string };
+
+interface RetailCheckoutPanelProps {
+  cartItems: CartItem[];
+  onSignIn: () => void;
+  onBusyChange: (busy: boolean) => void;
+  onCheckoutSuccess: (invoiceNumber: string) => void;
+  onNextSale: () => void;
+}
+
+const paymentOptions = [
+  { id: 'CASH', label: 'Cash' },
+  { id: 'UPI', label: 'UPI' },
+  { id: 'CARD', label: 'Card' },
+  { id: 'SPLIT', label: 'Cash + UPI' },
+] as const;
+
+const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+
+export function RetailCheckoutPanel({ cartItems, onSignIn, onBusyChange, onCheckoutSuccess, onNextSale }: RetailCheckoutPanelProps) {
+  const requestId = useRef<string | null>(null);
+  const inFlight = useRef(false);
+  const [method, setMethod] = useState<PaymentMethod | 'SPLIT'>('CASH');
+  const [customerName, setCustomerName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [cash, setCash] = useState('');
+  const [reference, setReference] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [retryPending, setRetryPending] = useState(false);
+  const fieldsLocked = busy || retryPending;
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<RetailInvoiceDetail | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [billLink, setBillLink] = useState('');
+  const [qr, setQr] = useState('');
+
+  const { subtotal, taxAmount: tax, totalAmount: total } = calculateRetailTotals(cartItems);
+  const confirmedTotal = useRef<number | null>(null);
+  const cashAmount = Number(cash);
+  const upiAmount = roundMoney(total - cashAmount);
+  const validCash = Number.isFinite(cashAmount) && cashAmount >= total;
+  const validSplit = Number.isFinite(cashAmount) && cashAmount > 0 && upiAmount > 0;
+  const needsConfirmation = method !== 'CASH';
+
+  function shareReceipt({ store, invoice }: RetailInvoiceDetail) {
+    const bill: DigitalBillData = {
+      invoiceNumber: invoice.invoiceNumber,
+      createdAt: invoice.createdAt,
+      storeName: store.name,
+      storeAddress: store.address,
+      storeGstin: store.gstin,
+      storePhone: store.phone,
+      items: invoice.items.map((item) => ({ ...item, name: item.itemName })),
+      subtotal: invoice.subtotal,
+      taxAmount: invoice.taxAmount,
+      discountAmount: invoice.discountAmount,
+      totalAmount: invoice.totalAmount,
+      paymentMode: method,
+    };
+    try {
+      localStorage.setItem(`krunnex_bill_${invoice.invoiceNumber}`, JSON.stringify(bill));
+    } catch {
+      // The shared link also carries the receipt data.
+    }
+    const url = new URL('/bill', window.location.origin);
+    url.searchParams.set('id', invoice.invoiceNumber);
+    url.searchParams.set('data', btoa(encodeURIComponent(JSON.stringify(bill))));
+    setBillLink(url.href);
+    void QRCode.toDataURL(url.href, { width: 180, margin: 2 }).then(setQr).catch(() => {});
+  }
+
+  async function settle(event: React.FormEvent) {
+    event.preventDefault();
+    if (inFlight.current || result) return;
+    if (!posApiClient.getToken()) {
+      onSignIn();
+      return;
+    }
+    if (!cartItems.length || total <= 0 || cartItems.some((item) => item.selectedAddOns.length || item.product.taxRate?.isInclusive)) {
+      setError('Review the items and tax settings before completing this sale.');
+      return;
+    }
+    if ((method === 'CASH' && !validCash) || (method === 'SPLIT' && !validSplit) || (needsConfirmation && (!confirmed || confirmedTotal.current !== total))) {
+      setError('Check the amount received and confirm the payment.');
+      return;
+    }
+
+    const payments: Payment[] = method === 'SPLIT'
+      ? [{ method: 'CASH', amount: cashAmount }, { method: 'UPI', amount: upiAmount, referenceNo: reference.trim() || undefined }]
+      : [{ method, amount: total, referenceNo: needsConfirmation ? reference.trim() || undefined : undefined }];
+    inFlight.current = true;
+    setBusy(true);
+    onBusyChange(true);
+    setError('');
+    let saved: RetailInvoiceDetail;
+    let uncertain = false;
+    try {
+      if (!requestId.current) {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+        requestId.current = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+      }
+      saved = await posApiClient.createInvoice({
+        requestId: requestId.current,
+        customerName: customerName.trim() || undefined,
+        customerPhone: phone || undefined,
+        items: cartItems.map((item) => ({
+          productId: item.product.id,
+          variantId: item.selectedVariant?.id ?? null,
+          quantity: item.quantity,
+        })),
+        payments,
+      });
+    } catch (failure) {
+      uncertain = failure instanceof RetailInvoiceSaveError && failure.outcomeUncertain;
+      setError(uncertain
+        ? 'The sale may already be saved. Retry this same sale to recover the invoice.'
+        : failure instanceof Error ? failure.message : 'Unable to save the invoice.');
+      return;
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+      setRetryPending(uncertain);
+      onBusyChange(uncertain);
+    }
+    setResult(saved);
+    onCheckoutSuccess(saved.invoice.invoiceNumber);
+    shareReceipt(saved);
+  }
+
+  const whatsapp = phone && billLink && result
+    ? `https://wa.me/91${phone}?text=${encodeURIComponent(`${result.store.name} · Invoice ${result.invoice.invoiceNumber} · ${currency.format(result.invoice.totalAmount)}\n${billLink}`)}`
+    : '';
+
+  return (
+    <section className="register-payment-panel" aria-labelledby="register-payment-title">
+      <header className="register-payment-panel-header">
+        <h2 id="register-payment-title">{result ? 'Sale complete' : 'Payment'}</h2>
+        <p>{result ? result.invoice.invoiceNumber : 'Draft'}</p>
+      </header>
+
+      {result ? (
+        <section className="register-payment-body">
+          <strong>{currency.format(result.invoice.totalAmount)}</strong>
+          {method === 'CASH' && cashAmount > result.invoice.totalAmount && <p>Change due {currency.format(cashAmount - result.invoice.totalAmount)}</p>}
+          {qr && <details><summary>Receipt QR code</summary><img src={qr} width="180" height="180" alt="Scan to view the digital receipt" /></details>}
+          <div className="register-scan-actions">
+            <button type="button" onClick={() => setReceiptOpen(true)}>Print receipt</button>
+            {billLink && <a href={billLink} target="_blank" rel="noreferrer">Open digital receipt</a>}
+            {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer">Share on WhatsApp</a>}
+          </div>
+          <button type="button" className="register-primary" onClick={onNextSale}>Next sale</button>
+          <ReceiptSlipModal
+            isOpen={receiptOpen}
+            onClose={() => setReceiptOpen(false)}
+            data={createRetailReceipt(result)}
+            customerPhone={phone}
+          />
+        </section>
+      ) : (
+        <form className="register-payment-body" onSubmit={settle}>
+          <label>
+            Customer mobile (optional)
+            <div className="register-mobile-field">
+              <span>+91</span>
+              <input type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[0-9]{10}"
+                maxLength={10} value={phone} onChange={(event) => setPhone(event.target.value.replace(/\D/g, ''))} disabled={fieldsLocked} />
+            </div>
+          </label>
+          <fieldset disabled={fieldsLocked}>
+            <legend>Payment method</legend>
+            <div className="register-payment-methods">
+              {paymentOptions.map((option) => (
+                <label key={option.id}>
+                  <input type="radio" name="register-payment-method" value={option.id} checked={method === option.id} onChange={() => {
+                    setMethod(option.id);
+                    setConfirmed(false);
+                    setError('');
+                  }} />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {(method === 'CASH' || method === 'SPLIT') && (
+            <label>
+              {method === 'CASH' ? 'Cash received' : 'Cash portion'}
+              <input type="number" min="0" step="0.01" inputMode="decimal" value={cash} disabled={fieldsLocked} onChange={(event) => {
+                setCash(event.target.value);
+                setConfirmed(false);
+              }} required />
+            </label>
+          )}
+          {method === 'CASH' && validCash && <p>Change due {currency.format(cashAmount - total)}</p>}
+          {method === 'SPLIT' && validSplit && <p>Collect {currency.format(upiAmount)} via UPI.</p>}
+          {needsConfirmation && (
+            <>
+              <label>
+                Payment reference (optional)
+                <input value={reference} onChange={(event) => setReference(event.target.value)} disabled={fieldsLocked} />
+              </label>
+              <label className="register-payment-confirm">
+                <input type="checkbox" checked={confirmed && confirmedTotal.current === total} onChange={(event) => { confirmedTotal.current = total; setConfirmed(event.target.checked); }} disabled={fieldsLocked} required />
+                Payment received on the store’s {method === 'CARD' ? 'card terminal' : 'UPI account'}
+              </label>
+            </>
+          )}
+          <details>
+            <summary>Customer name (optional)</summary>
+            <label>Name<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} disabled={fieldsLocked} /></label>
+          </details>
+          <div className="register-payment-footer">
+          <div className="register-inline-totals">
+            <div><span>Subtotal</span><span>{currency.format(subtotal)}</span></div>
+            <div><span>Tax</span><span>{currency.format(tax)}</span></div>
+            <div><strong>Total payable</strong><strong>{currency.format(total)}</strong></div>
+          </div>
+          {error && <p className="register-payment-error" role="alert">{error}</p>}
+          <button type="submit" className="register-primary" disabled={busy || !cartItems.length}>{busy ? 'Saving invoice…' : retryPending ? 'Retry saving sale' : 'Complete sale'}</button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

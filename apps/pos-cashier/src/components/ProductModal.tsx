@@ -5,6 +5,7 @@ interface ProductModalProps {
   product: Product;
   isOpen: boolean;
   onClose: () => void;
+  requireVariantSelection?: boolean;
   onAddToCart: (item: Omit<CartItem, 'id' | 'lineTotal'>) => void;
 }
 
@@ -13,9 +14,12 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   isOpen,
   onClose,
   onAddToCart,
+  requireVariantSelection = false,
 }) => {
-  const defaultVariant = product.variants.length > 0 ? product.variants[0] : undefined;
+  const activeVariants = product.variants.filter((variant) => variant.isActive);
+  const defaultVariant = requireVariantSelection && activeVariants.length > 1 ? undefined : activeVariants[0];
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | undefined>(defaultVariant);
+  const canAdd = product.isActive && (product.variants.length === 0 || Boolean(selectedVariant));
   const [selectedAddOns, setSelectedAddOns] = useState<AddOn[]>([]);
   const [quantity, setQuantity] = useState<number>(1);
   const [itemNotes, setItemNotes] = useState<string>('');
@@ -65,7 +69,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             <div className="option-section">
               <h4>Select Size / Variant</h4>
               <div className="variant-options">
-                {product.variants.map((variant) => (
+                {activeVariants.map((variant) => (
                   <button
                     key={variant.id}
                     type="button"
@@ -148,6 +152,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           <button
             type="button"
             className="btn-primary add-to-cart-btn"
+            disabled={!canAdd}
             onClick={handleConfirm}
           >
             Add to Cart — ₹{(currentUnitPrice * quantity).toFixed(2)}

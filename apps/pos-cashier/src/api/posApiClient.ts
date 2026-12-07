@@ -23,6 +23,24 @@ import type {
   AddOrderItemsRequest,
 } from '../types/pos';
 
+export class RetailInvoiceSaveError extends Error {
+  readonly outcomeUncertain: boolean;
+
+  constructor(message: string, outcomeUncertain: boolean) {
+    super(message);
+    this.outcomeUncertain = outcomeUncertain;
+  }
+}
+
+export interface RetailInvoiceSummary {
+  id: string;
+  invoiceNumber: string;
+  customerName: string;
+  totalAmount: number;
+  status: string;
+  createdAt: string;
+}
+
 export interface PosApiConfig {
   baseUrl: string;
   tenantId?: string;
@@ -60,7 +78,11 @@ export class PosApiClient {
       headers['X-Tenant-ID'] = this.config.tenantId;
     }
 
-    if (this.config.authHeader) {
+    const storedToken =
+      typeof window !== 'undefined' ? window.localStorage.getItem('krunnex_pos_token') : null;
+    if (storedToken) {
+      headers['Authorization'] = `Bearer ${storedToken}`;
+    } else if (this.config.authHeader) {
       headers['Authorization'] = this.config.authHeader;
     }
 
@@ -810,6 +832,145 @@ export class PosApiClient {
         // default
       }
       throw new Error(errorMsg);
+    }
+
+    return res.json();
+  }
+
+  // --- Node.js Textile POS MVP Endpoints ---
+
+  public getToken(): string | null {
+    if (typeof window === 'undefined') return null;
+    return window.localStorage.getItem('krunnex_pos_token');
+  }
+
+  public logout(): void {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem('krunnex_pos_token');
+      window.localStorage.removeItem('krunnex_pos_user');
+      window.localStorage.removeItem('krunnex_pos_store');
+    }
+  }
+
+  public async login(email: string, password: string): Promise<{
+    token: string;
+    user: { id: string; name: string; email: string; role: 'admin' | 'cashier' };
+    store: { id: string; name: string; address: string; gstin: string; phone: string };
+  }> {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Login failed (${res.status})`);
+    }
+
+    const data = await res.json();
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('krunnex_pos_token', data.token);
+      window.localStorage.setItem('krunnex_pos_user', JSON.stringify(data.user));
+      window.localStorage.setItem('krunnex_pos_store', JSON.stringify(data.store));
+    }
+    return data;
+  }
+
+  public async getRetailInvoices(signal?: AbortSignal): Promise<RetailInvoiceSummary[]> {
+    const response = await fetch(`${this.config.baseUrl}/api/v1/invoices`, {
+      headers: this.getHeaders(),
+      signal,
+    });
+    if (!response.ok) throw new Error('Unable to load invoices. Check your connection and sign-in.');
+    return response.json();
+  }
+
+  public async getRetailInvoice(invoiceNumber: string): Promise<Awaited<ReturnType<typeof this.createInvoice>>> {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/invoices/${encodeURIComponent(invoiceNumber)}`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error('Unable to load this invoice.');
+    return res.json();
+  }
+
+  public async createInvoice(payload: {
+    requestId?: string;
+    customerName?: string;
+    customerPhone?: string;
+    discountAmount?: number;
+    items: Array<{ productId: string; variantId?: string | null; quantity: number }>;
+    payments: Array<{ method: 'CASH' | 'UPI' | 'CARD' | 'OTHER'; amount: number; referenceNo?: string }>;
+  }): Promise<{
+    store: { id: string; name: string; address: string; gstin: string; phone: string };
+    invoice: {
+      id: string;
+      invoiceNumber: string;
+      customerName: string;
+      customerPhone: string;
+      subtotal: number;
+      discountAmount: number;
+      taxAmount: number;
+      totalAmount: number;
+      status: string;
+      createdAt: string;
+      items: Array<{
+        id: string;
+        itemName: string;
+        variantName: string;
+        hsnCode: string;
+        quantity: number;
+        unitPrice: number;
+        taxRate: number;
+        taxAmount: number;
+        lineTotal: number;
+      }>;
+      payments: Array<{ id: string; method: string; amount: number; referenceNo?: string }>;
+    };
+  }> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.config.baseUrl}/api/v1/invoices`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(20000),
+      });
+    } catch {
+      throw new RetailInvoiceSaveError('The invoice response was lost. Retry this same sale to check whether it was saved.', true);
+    }
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const message = typeof body.error === 'string' ? body.error : `Invoice creation failed (${res.status}).`;
+      throw new RetailInvoiceSaveError(message, res.status >= 500);
+    }
+
+    try {
+      return await res.json();
+    } catch {
+      throw new RetailInvoiceSaveError('The invoice response could not be read. Retry this same sale.', true);
+    }
+  }
+
+  public async getDailyReport(date?: string): Promise<{
+    date: string;
+    billCount: number;
+    grossSales: number;
+    totalTax: number;
+    totalDiscount: number;
+    netSales: number;
+    paymentBreakdown: Record<'CASH' | 'UPI' | 'CARD' | 'OTHER', number>;
+  }> {
+    const url = new URL(`${this.config.baseUrl}/api/v1/reports/daily`);
+    if (date) url.searchParams.set('date', date);
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Failed to fetch daily report (${res.status})`);
     }
 
     return res.json();
