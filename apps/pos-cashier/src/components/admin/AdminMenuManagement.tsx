@@ -42,6 +42,7 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
   // Barcode Label Modal State
   const [selectedProductForBarcode, setSelectedProductForBarcode] = useState<Product | null>(null);
   const [isBatchBarcodeModalOpen, setIsBatchBarcodeModalOpen] = useState(false);
+  const [barcodeLedgerProduct, setBarcodeLedgerProduct] = useState<Product | null>(null);
 
   // New Category State
   const [showCategoryModal, setShowCategoryModal] = useState(false);
@@ -500,7 +501,7 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                     <th>Barcode / SKU</th>
                     <th>MRP / Sale Price</th>
                     <th>HSN</th>
-                    <th>Variants</th>
+                    <th>Stock &amp; Sold</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -509,6 +510,9 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                   {products.map((p) => {
                     const barcode = p.barcode || p.sku || p.variants?.[0]?.barcode || 'KRN-001';
                     const mrp = p.mrp || (p.basePrice ? p.basePrice * 1.3 : 1999);
+                    const totalInStock = (p.variants || []).reduce((sum, v) => sum + (v.currentStock ?? 0), 0);
+                    const allUnits = (p.variants || []).flatMap((v) => v.barcodeUnits || []);
+                    const soldCount = allUnits.filter((u) => u.status === 'SOLD').length;
                     return (
                       <tr key={p.id}>
                         <td>
@@ -541,7 +545,54 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                           </div>
                         </td>
                         <td>{p.hsnCode || '6302'}</td>
-                        <td>{p.variants?.length ? `${p.variants.length} variant(s)` : 'Standard'}</td>
+                        <td>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                              <span
+                                style={{
+                                  fontSize: '0.74rem',
+                                  fontWeight: 700,
+                                  padding: '2px 7px',
+                                  borderRadius: '999px',
+                                  background: totalInStock === 0 ? '#fee2e2' : totalInStock <= 3 ? '#fef3c7' : '#dcfce7',
+                                  color: totalInStock === 0 ? '#b91c1c' : totalInStock <= 3 ? '#92400e' : '#166534',
+                                }}
+                              >
+                                {totalInStock === 0 ? 'Out of Stock (0)' : totalInStock <= 3 ? `Low Stock: ${totalInStock}` : `In Stock: ${totalInStock}`}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: '0.74rem',
+                                  fontWeight: 700,
+                                  padding: '2px 7px',
+                                  borderRadius: '999px',
+                                  background: soldCount > 0 ? '#ede9fe' : '#f1f5f9',
+                                  color: soldCount > 0 ? '#5b21b6' : '#64748b',
+                                }}
+                              >
+                                Sold: {soldCount}
+                              </span>
+                            </div>
+                            {allUnits.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setBarcodeLedgerProduct(p)}
+                                style={{
+                                  background: 'none',
+                                  border: 'none',
+                                  padding: 0,
+                                  fontSize: '0.74rem',
+                                  fontWeight: 600,
+                                  color: '#4f46e5',
+                                  cursor: 'pointer',
+                                  textDecoration: 'underline',
+                                }}
+                              >
+                                View {allUnits.length} unit barcode(s)
+                              </button>
+                            )}
+                          </div>
+                        </td>
                         <td>
                           <span className={`badge ${p.isActive ? 'badge-success' : 'badge-neutral'}`}>
                             {p.isActive ? 'Active' : 'Archived'}
@@ -1197,6 +1248,64 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* UNIT BARCODES & SOLD LEDGER MODAL */}
+      {barcodeLedgerProduct && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ maxWidth: '620px', maxHeight: '85vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div>
+                <h3 style={{ margin: 0 }}>Unit Barcodes &amp; Sold Status</h3>
+                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                  {barcodeLedgerProduct.name} • Individual serialized sticker barcodes
+                </p>
+              </div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setBarcodeLedgerProduct(null)}>
+                Close
+              </button>
+            </div>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Piece Barcode</th>
+                  <th>Status</th>
+                  <th>Sold At</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(barcodeLedgerProduct.variants || [])
+                  .flatMap((v) => v.barcodeUnits || [])
+                  .map((u, idx) => (
+                    <tr key={u.id}>
+                      <td>{idx + 1}</td>
+                      <td>
+                        <code style={{ fontWeight: 700, fontSize: '0.85rem' }}>{u.barcode}</code>
+                      </td>
+                      <td>
+                        <span
+                          style={{
+                            fontSize: '0.74rem',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            background: u.status === 'AVAILABLE' ? '#dcfce7' : u.status === 'SOLD' ? '#fee2e2' : '#f1f5f9',
+                            color: u.status === 'AVAILABLE' ? '#166534' : u.status === 'SOLD' ? '#b91c1c' : '#475569',
+                          }}
+                        >
+                          {u.status}
+                        </span>
+                      </td>
+                      <td style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                        {u.soldAt ? new Date(u.soldAt).toLocaleString() : '—'}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

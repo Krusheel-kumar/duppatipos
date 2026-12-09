@@ -78,7 +78,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
     setLoading(true);
     setError(null);
     try {
-      const [cats, prods] = await Promise.all([
+      const [cats, prods, retailInvoices] = await Promise.all([
         posApiClient.getCategories().catch(() => {
           const stored = localStorage.getItem('krunnex_admin_categories');
           return stored ? JSON.parse(stored) : MOCK_CATEGORIES;
@@ -87,12 +87,40 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
           const stored = localStorage.getItem('krunnex_admin_products');
           return stored ? JSON.parse(stored) : MOCK_PRODUCTS;
         }),
+        posApiClient.getToken() ? posApiClient.getRetailInvoices().catch(() => []) : Promise.resolve([]),
       ]);
       setCategories(cats);
       setProducts(prods);
       setAddOns([]);
-      setOrders([]);
-      setBills([]);
+
+      const mappedOrders: Order[] = retailInvoices.map((inv) => ({
+        id: inv.id,
+        orderNumber: inv.invoiceNumber,
+        orderType: 'TAKEAWAY',
+        status: inv.status === 'VOID' ? 'CANCELLED' : 'COMPLETED',
+        subtotal: Number(inv.totalAmount || 0),
+        discountAmount: 0,
+        taxableAmount: Number(inv.totalAmount || 0),
+        taxAmount: 0,
+        totalAmount: Number(inv.totalAmount || 0),
+        customerNotes: inv.customerName ? `Customer: ${inv.customerName}` : undefined,
+        createdAt: inv.createdAt,
+      }));
+      const mappedBills: Bill[] = retailInvoices.map((inv) => ({
+        id: inv.id,
+        invoiceNumber: inv.invoiceNumber,
+        status: inv.status === 'VOID' ? 'CANCELLED' : 'PAID',
+        subtotal: Number(inv.totalAmount || 0),
+        discountAmount: 0,
+        taxableAmount: Number(inv.totalAmount || 0),
+        taxAmount: 0,
+        totalAmount: Number(inv.totalAmount || 0),
+        paidAmount: inv.status === 'VOID' ? 0 : Number(inv.totalAmount || 0),
+        order: { id: inv.id, orderNumber: inv.invoiceNumber },
+        createdAt: inv.createdAt,
+      }));
+      setOrders(mappedOrders);
+      setBills(mappedBills);
     } catch {
       // Graceful offline fallback
       const storedProds = localStorage.getItem('krunnex_admin_products');
