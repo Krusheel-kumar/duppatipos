@@ -338,15 +338,15 @@ export async function printTestReceipt(): Promise<boolean> {
   const config = getThermalPrinterConfig();
   if (config.connection === 'BROWSER_POPUP') {
     const pageW = config.paperWidth === '58mm' ? '58mm' : '80mm';
-    const bodyW = config.paperWidth === '58mm' ? '52mm' : '74mm';
+    const bodyW = config.paperWidth === '58mm' ? '50mm' : '72mm';
     printHtmlViaHiddenIframe(`
       <!DOCTYPE html>
       <html>
         <head>
           <title>Duppati POS - 80mm Test Receipt</title>
           <style>
-            @page { size: ${pageW} auto; margin: 0; }
-            html, body { margin: 0; padding: 4mm 3mm 12mm 3mm; width: ${bodyW}; font-family: Arial, sans-serif; color: #000; font-size: 13px; }
+            @page { size: ${pageW} 210mm; margin: 0; }
+            html, body { margin: 0 auto; padding: 3mm 2mm 6mm 2mm; width: ${bodyW}; font-family: Arial, sans-serif; color: #000; font-size: 13px; }
             .center { text-align: center; }
             .line { border-top: 1.5px dashed #000; margin: 6px 0; }
             .row { display: flex; justify-content: space-between; font-weight: 700; margin: 3px 0; }

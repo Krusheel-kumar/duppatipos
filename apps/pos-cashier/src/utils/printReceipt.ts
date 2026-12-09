@@ -336,7 +336,7 @@ export async function printCustomerBill(
 
   const printerCfg = getThermalPrinterConfig();
   const pageW = printerCfg.paperWidth === '58mm' ? '58mm' : '80mm';
-  const bodyW = printerCfg.paperWidth === '58mm' ? '52mm' : '74mm';
+  const bodyW = printerCfg.paperWidth === '58mm' ? '50mm' : '72mm';
 
   const billHtml = `
     <!DOCTYPE html>
@@ -345,12 +345,12 @@ export async function printCustomerBill(
         <title>Invoice #${data.invoiceNumber || data.orderNumber}</title>
         <style>
           @page {
-            size: ${pageW} auto;
+            size: ${pageW} 210mm;
             margin: 0;
           }
           html, body {
-            margin: 0;
-            padding: 4mm 3mm 20mm 3mm;
+            margin: 0 auto;
+            padding: 3mm 2mm 6mm 2mm;
             width: ${bodyW};
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             font-size: 14.5px;
