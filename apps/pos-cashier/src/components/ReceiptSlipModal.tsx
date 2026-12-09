@@ -4,6 +4,7 @@ import { printCustomerBill } from '../utils/printReceipt';
 import {
   printCustomerBillESCPOS,
   getThermalPrinterConfig,
+  getReceiptTemplateSettings,
   isWebUSBSupported,
   isWebSerialSupported,
   pairWebUsbPrinter,
@@ -194,167 +195,185 @@ Thank you for shopping with us! 🌿`;
         </div>
 
         {/* Scrollable Realistic 80mm Thermal Receipt View */}
-        <div
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '20px 24px',
-            background: '#fafafa',
-          }}
-        >
-          <div
-            style={{
-              background: '#ffffff',
-              padding: '24px 20px',
-              borderRadius: '8px',
-              border: '2px solid #000000',
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-              fontSize: '0.92rem',
-              fontWeight: 700,
-              color: '#000000',
-              lineHeight: 1.4,
-            }}
-          >
-            {/* Store Header */}
-            <div style={{ textAlign: 'center', marginBottom: '14px' }}>
-              <div style={{ fontSize: '1.65rem', fontWeight: 950, letterSpacing: '0.08em', color: '#000000', textTransform: 'uppercase' }}>
-                {data.outletName || 'DUPPATI'}
-              </div>
-              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#000000' }}>
-                {data.outletAddress || 'Textiles & Boutiques • Flagship Store'}
-              </div>
-              <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#000000' }}>GSTIN: 36AABCU9603R1ZM</div>
-              <div
-                style={{
-                  margin: '10px 0',
-                  padding: '5px 0',
-                  borderTop: '2px solid #000000',
-                  borderBottom: '2px solid #000000',
-                  fontWeight: 950,
-                  fontSize: '0.95rem',
-                  letterSpacing: '0.04em',
-                  color: '#000000',
-                }}
-              >
-                {isPaid ? 'TAX INVOICE & CASH MEMO' : 'BILL ESTIMATE (UNPAID)'}
-              </div>
-            </div>
+        {(() => {
+          const tpl = getReceiptTemplateSettings();
+          const storeName = data.outletName || tpl.storeName || 'DUPPATI';
+          const storeAddress = data.outletAddress !== undefined ? data.outletAddress : tpl.address;
+          const storePhone = data.outletPhone !== undefined ? data.outletPhone : tpl.phone;
+          const storeGstin = data.outletGstin !== undefined ? data.outletGstin : tpl.gstin;
+          const billTitle = data.receiptTitle || tpl.receiptTitle || (isPaid ? 'TAX INVOICE' : 'BILL ESTIMATE');
+          const footerText = data.receiptFooter || tpl.receiptFooter;
+          const logoUrl = data.receiptLogoUrl || tpl.receiptLogoUrl;
+          const totalQty = data.items.reduce((s, it) => s + it.quantity, 0);
+          const fontFamily =
+            tpl.fontStyle === 'THERMAL_MONO'
+              ? '"Cascadia Mono", Consolas, "Courier New", monospace'
+              : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
-            {/* Meta Table */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', fontWeight: 800, color: '#000000', marginBottom: '4px' }}>
-              <span>Invoice: <strong>#{data.invoiceNumber || data.orderNumber}</strong></span>
-              <span>{dateFormatted}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', fontWeight: 800, color: '#000000', marginBottom: '10px' }}>
-              <span>Counter: <strong>#01</strong> (JD)</span>
-              <span>{timeFormatted}</span>
-            </div>
-
-            {/* Items Header */}
+          return (
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr auto',
-                padding: '5px 0',
-                borderTop: '2px solid #000000',
-                borderBottom: '2px solid #000000',
-                fontWeight: 950,
-                fontSize: '0.85rem',
-                color: '#000000',
+                flex: 1,
+                overflowY: 'auto',
+                padding: '16px 20px',
+                background: '#e2e8f0',
               }}
             >
-              <span>ITEM / DESCRIPTION</span>
-              <span style={{ textAlign: 'right' }}>AMOUNT</span>
-            </div>
-
-            {/* Items List */}
-            <div style={{ margin: '10px 0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {data.items.map((it, idx) => (
-                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px', borderBottom: '1px dotted #cbd5e1', paddingBottom: '6px' }}>
-                  <div>
-                    <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#000000' }}>
-                      <span style={{ fontWeight: 950 }}>{it.quantity}x</span> {it.name}
+              <div
+                style={{
+                  background: '#ffffff',
+                  padding: '18px 14px',
+                  borderRadius: '4px',
+                  boxShadow: '0 4px 14px rgba(15, 23, 42, 0.14)',
+                  fontFamily,
+                  fontSize: '0.78rem',
+                  fontWeight: 500,
+                  color: '#000000',
+                  lineHeight: 1.38,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {/* Store Header + Monochrome Logo */}
+                <div style={{ textAlign: 'center', marginBottom: '10px' }}>
+                  {tpl.showLogo && logoUrl && (
+                    <div style={{ marginBottom: '6px' }}>
+                      <img
+                        src={logoUrl}
+                        alt={storeName}
+                        style={{ maxWidth: `${tpl.logoWidthPx || 140}px`, maxHeight: '72px', objectFit: 'contain' }}
+                      />
                     </div>
-                    {it.variantName && (
-                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
-                        • {it.variantName}
+                  )}
+                  <div style={{ fontSize: '1.05rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                    {storeName}
+                  </div>
+                  {storeAddress && <div style={{ fontSize: '0.72rem' }}>{storeAddress}</div>}
+                  {storePhone && <div style={{ fontSize: '0.72rem' }}>Ph: {storePhone}</div>}
+                  {storeGstin && <div style={{ fontSize: '0.72rem', fontWeight: 700 }}>GSTIN: {storeGstin}</div>}
+                  <div
+                    style={{
+                      margin: '8px 0',
+                      padding: '4px 0',
+                      borderTop: '1px dashed #000000',
+                      borderBottom: '1px dashed #000000',
+                      fontWeight: 700,
+                      fontSize: '0.8rem',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    {billTitle}
+                  </div>
+                </div>
+
+                {/* Meta Table */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '2px' }}>
+                  <span><strong>Bill No:</strong> #{data.invoiceNumber || data.orderNumber}</span>
+                  <span>{dateFormatted}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '6px' }}>
+                  <span><strong>Items:</strong> {data.items.length} ({totalQty} Qty)</span>
+                  <span>{timeFormatted}</span>
+                </div>
+                {data.customerName && data.customerName !== 'Walk-in Guest' && (
+                  <div style={{ fontSize: '0.74rem', marginBottom: '6px' }}>
+                    <strong>Customer:</strong> {data.customerName}{data.customerPhone ? ` (${data.customerPhone})` : ''}
+                  </div>
+                )}
+
+                {/* Items Header */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 34px 56px 64px',
+                    padding: '4px 0',
+                    borderTop: '1px dashed #000000',
+                    borderBottom: '1px dashed #000000',
+                    fontWeight: 700,
+                    fontSize: '0.72rem',
+                  }}
+                >
+                  <span>ITEM / HSN</span>
+                  <span style={{ textAlign: 'center' }}>QTY</span>
+                  <span style={{ textAlign: 'right' }}>RATE</span>
+                  <span style={{ textAlign: 'right' }}>AMT</span>
+                </div>
+
+                {/* Items List */}
+                <div style={{ margin: '6px 0', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  {data.items.map((it, idx) => {
+                    const rate = it.unitPrice ?? (it.quantity > 0 ? it.lineTotal / it.quantity : it.lineTotal);
+                    const subParts: string[] = [];
+                    if (it.variantName && it.variantName !== 'Standard') subParts.push(it.variantName);
+                    if (tpl.showHsn && it.hsnCode) subParts.push(`HSN:${it.hsnCode}`);
+                    if (it.taxRate !== undefined) subParts.push(`GST:${it.taxRate}%`);
+                    return (
+                      <div key={idx} style={{ borderBottom: '1px dotted #cbd5e1', paddingBottom: '4px' }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.77rem' }}>{it.name}</div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 34px 56px 64px', fontSize: '0.72rem', alignItems: 'center' }}>
+                          <span style={{ color: '#475569' }}>{subParts.join(' · ') || '—'}</span>
+                          <span style={{ textAlign: 'center' }}>{it.quantity}</span>
+                          <span style={{ textAlign: 'right' }}>{rate.toFixed(2)}</span>
+                          <span style={{ textAlign: 'right', fontWeight: 700 }}>{it.lineTotal.toFixed(2)}</span>
+                        </div>
                       </div>
-                    )}
+                    );
+                  })}
+                </div>
+
+                {/* Totals Section */}
+                <div style={{ borderTop: '1px dashed #000000', paddingTop: '6px', marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '0.76rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Taxable Subtotal:</span>
+                    <span>₹{data.subtotal.toFixed(2)}</span>
                   </div>
-                  <div style={{ textAlign: 'right', fontWeight: 950, fontSize: '0.95rem', color: '#000000' }}>
-                    ₹{it.lineTotal.toFixed(2)}
+                  {data.discountAmount > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Discount:</span>
+                      <span>-₹{data.discountAmount.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>CGST:</span>
+                    <span>₹{(data.taxAmount / 2).toFixed(2)}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>SGST:</span>
+                    <span>₹{(data.taxAmount - data.taxAmount / 2).toFixed(2)}</span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: '0.96rem',
+                      fontWeight: 700,
+                      borderTop: '1px dashed #000000',
+                      borderBottom: '1px dashed #000000',
+                      padding: '5px 0',
+                      margin: '4px 0',
+                    }}
+                  >
+                    <span>NET PAYABLE</span>
+                    <span>₹{data.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                    <span>Paid ({data.payments[0]?.method || 'UPI'}):</span>
+                    <strong>₹{(data.amountPaid || data.totalAmount).toFixed(2)}</strong>
                   </div>
                 </div>
-              ))}
-            </div>
 
-            {/* Totals Section */}
-            <div style={{ borderTop: '2px solid #000000', paddingTop: '10px', marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', fontWeight: 800, color: '#000000' }}>
-                <span>Subtotal (Taxable):</span>
-                <span>₹{data.subtotal.toFixed(2)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', fontWeight: 800, color: '#000000' }}>
-                <span>CGST (2.5%):</span>
-                <span>₹{(data.taxAmount / 2).toFixed(2)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', fontWeight: 800, color: '#000000' }}>
-                <span>SGST (2.5%):</span>
-                <span>₹{(data.taxAmount / 2).toFixed(2)}</span>
-              </div>
-              {data.discountAmount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', color: '#000000', fontWeight: 900 }}>
-                  <span>Customer Savings:</span>
-                  <span>-₹{data.discountAmount.toFixed(2)}</span>
+                {/* Footer Message */}
+                <div style={{ borderTop: '1px dashed #000000', textAlign: 'center', fontSize: '0.7rem', marginTop: '8px', paddingTop: '6px', lineHeight: 1.4, whiteSpace: 'pre-line' }}>
+                  {footerText}
                 </div>
-              )}
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: '1.2rem',
-                  fontWeight: 950,
-                  borderTop: '2.5px solid #000000',
-                  borderBottom: '2.5px solid #000000',
-                  padding: '7px 0',
-                  margin: '8px 0',
-                  color: '#000000',
-                }}
-              >
-                <span>TOTAL PAID:</span>
-                <span>₹{data.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', fontWeight: 800, color: '#000000' }}>
-                <span>Paid via:</span>
-                <strong>{data.payments[0]?.method || 'UPI'}</strong>
+                {tpl.showInvoiceBarcode && (
+                  <div style={{ textAlign: 'center', marginTop: '6px', fontSize: '0.68rem', letterSpacing: '2px', color: '#334155' }}>
+                    ||| |||| || ||| {data.invoiceNumber || data.orderNumber}
+                  </div>
+                )}
               </div>
             </div>
-
-            {/* Stamp */}
-            <div
-              style={{
-                textAlign: 'center',
-                margin: '14px 0 10px',
-                padding: '6px',
-                border: '2.5px solid #000000',
-                color: '#000000',
-                fontWeight: 950,
-                fontSize: '0.92rem',
-                letterSpacing: '0.08em',
-                borderRadius: '4px',
-              }}
-            >
-              ✓ PAID IN FULL
-            </div>
-
-            {/* Footer Message */}
-            <div style={{ textAlign: 'center', fontSize: '0.78rem', fontWeight: 700, color: '#000000', marginTop: '12px', lineHeight: 1.4 }}>
-              <div>Thank you for shopping at DUPPATI!</div>
-              <div>🌿 7 Days Return / Size Exchange with this Digital Invoice</div>
-            </div>
-          </div>
-        </div>
+          );
+        })()}
 
         {/* USB Status Feedback */}
         {usbStatus && (

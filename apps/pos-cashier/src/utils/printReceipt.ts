@@ -1,5 +1,6 @@
 import type { OrderType } from '../types/pos';
-import { getThermalPrinterConfig } from '../services/thermalPrinterService';
+import { getThermalPrinterConfig, getReceiptTemplateSettings } from '../services/thermalPrinterService';
+import JsBarcode from 'jsbarcode';
 
 export interface KOTPrintData {
   orderNumber: string;
@@ -24,9 +25,13 @@ export interface CustomerBillPrintData {
   tableNumber?: string;
   invoiceNumber?: string;
   createdAt: string;
+  customerName?: string;
+  customerPhone?: string;
   items: Array<{
     name: string;
     variantName?: string;
+    hsnCode?: string;
+    taxRate?: number;
     quantity: number;
     unitPrice?: number;
     lineTotal: number;
@@ -45,6 +50,11 @@ export interface CustomerBillPrintData {
   balanceDue: number;
   outletName?: string;
   outletAddress?: string;
+  outletPhone?: string;
+  outletGstin?: string;
+  receiptTitle?: string;
+  receiptFooter?: string;
+  receiptLogoUrl?: string;
 }
 
 /**
@@ -303,40 +313,126 @@ export async function printCustomerBill(
     return false;
   }
 
-  // 2. Render bill HTML and dispatch via invisible iframe
+  // 2. Render industry-standard 80mm thermal bill HTML and dispatch via invisible iframe
   const isPaid = data.balanceDue <= 0.01;
+  const tpl = getReceiptTemplateSettings();
+  const storeName = data.outletName || tpl.storeName || 'DUPPATI';
+  const storeAddress = data.outletAddress !== undefined ? data.outletAddress : tpl.address;
+  const storePhone = data.outletPhone !== undefined ? data.outletPhone : tpl.phone;
+  const storeGstin = data.outletGstin !== undefined ? data.outletGstin : tpl.gstin;
+  const billTitle = data.receiptTitle || tpl.receiptTitle || (isPaid ? 'TAX INVOICE' : 'BILL ESTIMATE');
+  const footerText = data.receiptFooter || tpl.receiptFooter;
+  const logoUrl = data.receiptLogoUrl || tpl.receiptLogoUrl;
+  const totalQty = data.items.reduce((sum, it) => sum + it.quantity, 0);
+
   const itemsHtml = data.items
-    .map(
-      (item) => `
-      <tr style="border-bottom: 1px dotted #000;">
-        <td style="padding: 6px 0; vertical-align: top; font-weight: 800; font-size: 14.5px; color: #000;">
-          <span style="font-weight: 950; font-size: 15px;">${item.quantity}x</span> ${item.name}
-          ${item.variantName ? `<div style="font-size: 12.5px; font-weight: 700; color: #000;">• ${item.variantName}</div>` : ''}
-        </td>
-        <td style="text-align: right; padding: 6px 0; vertical-align: top; white-space: nowrap; font-weight: 950; font-size: 15px; color: #000;">
-          ₹${item.lineTotal.toFixed(2)}
+    .map((item) => {
+      const rate = item.unitPrice ?? (item.quantity > 0 ? item.lineTotal / item.quantity : item.lineTotal);
+      const subParts: string[] = [];
+      if (item.variantName && item.variantName !== 'Standard') subParts.push(item.variantName);
+      if (tpl.showHsn && item.hsnCode) subParts.push(`HSN:${item.hsnCode}`);
+      if (item.taxRate !== undefined) subParts.push(`GST:${item.taxRate}%`);
+      return `
+      <tr>
+        <td colspan="4" style="padding: 4px 0 1px 0; font-weight: 700; font-size: 11.5px; color: #000;">
+          ${item.name}
         </td>
       </tr>
-    `
-    )
+      <tr style="border-bottom: 1px dotted #999;">
+        <td style="padding: 0 0 4px 0; font-size: 10px; color: #222;">
+          ${subParts.join(' · ') || '—'}
+        </td>
+        <td style="text-align: center; padding: 0 4px 4px 4px; font-size: 11px; font-variant-numeric: tabular-nums;">
+          ${item.quantity}
+        </td>
+        <td style="text-align: right; padding: 0 4px 4px 4px; font-size: 11px; font-variant-numeric: tabular-nums;">
+          ${rate.toFixed(2)}
+        </td>
+        <td style="text-align: right; padding: 0 0 4px 4px; font-weight: 700; font-size: 11.5px; font-variant-numeric: tabular-nums;">
+          ${item.lineTotal.toFixed(2)}
+        </td>
+      </tr>
+    `;
+    })
     .join('');
+
+  // Group GST breakdown by slab rate
+  const gstSlabs = new Map<number, { taxable: number; cgst: number; sgst: number }>();
+  for (const it of data.items) {
+    const rate = it.taxRate ?? 5;
+    const itemRate = it.unitPrice ?? (it.quantity > 0 ? it.lineTotal / it.quantity : it.lineTotal);
+    const taxable = itemRate * it.quantity;
+    const tax = taxable * (rate / 100);
+    const half = tax / 2;
+    const prev = gstSlabs.get(rate) || { taxable: 0, cgst: 0, sgst: 0 };
+    gstSlabs.set(rate, { taxable: prev.taxable + taxable, cgst: prev.cgst + half, sgst: prev.sgst + (tax - half) });
+  }
+  const gstBreakupHtml = tpl.showGstBreakup && gstSlabs.size > 0
+    ? `
+      <div class="divider"></div>
+      <div style="font-size: 10px; font-weight: 700; margin-bottom: 2px;">GST TAX SUMMARY</div>
+      <table style="width: 100%; font-size: 10px; font-variant-numeric: tabular-nums;">
+        <tr style="border-bottom: 1px dashed #000; font-weight: 700;">
+          <td style="text-align: left;">Rate</td>
+          <td style="text-align: right;">Taxable</td>
+          <td style="text-align: right;">CGST</td>
+          <td style="text-align: right;">SGST</td>
+        </tr>
+        ${Array.from(gstSlabs.entries())
+          .map(
+            ([rate, s]) => `
+          <tr>
+            <td>${rate}%</td>
+            <td style="text-align: right;">${s.taxable.toFixed(2)}</td>
+            <td style="text-align: right;">${s.cgst.toFixed(2)}</td>
+            <td style="text-align: right;">${s.sgst.toFixed(2)}</td>
+          </tr>`
+          )
+          .join('')}
+      </table>
+    `
+    : '';
+
+  let invoiceBarcodeSvg = '';
+  if (tpl.showInvoiceBarcode && typeof document !== 'undefined') {
+    try {
+      const svgNode = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      JsBarcode(svgNode, data.invoiceNumber || data.orderNumber, {
+        format: 'CODE128',
+        lineColor: '#000000',
+        background: '#ffffff',
+        width: 1.5,
+        height: 30,
+        displayValue: true,
+        fontSize: 10,
+        margin: 2,
+      });
+      invoiceBarcodeSvg = svgNode.outerHTML;
+    } catch {
+      invoiceBarcodeSvg = '';
+    }
+  }
 
   const paymentsHtml = data.payments.length > 0
     ? data.payments
         .map(
           (p) => `
-        <tr style="font-weight: 800;">
-          <td style="padding: 3px 0; color: #000;">Paid via ${p.method}${p.transactionRef ? ` (${p.transactionRef})` : ''}:</td>
-          <td style="text-align: right; padding: 3px 0; font-weight: 950; color: #000;">₹${p.amount.toFixed(2)}</td>
+        <tr>
+          <td style="padding: 2px 0;">Paid (${p.method}${p.transactionRef ? ` · ${p.transactionRef}` : ''})</td>
+          <td style="text-align: right; padding: 2px 0; font-weight: 700;">₹${p.amount.toFixed(2)}</td>
         </tr>
       `
         )
         .join('')
-    : '<tr><td colspan="2" style="padding: 3px 0; font-weight: 800; color: #000;">No payment recorded yet</td></tr>';
+    : '<tr><td colspan="2" style="padding: 2px 0;">No payment recorded</td></tr>';
 
   const printerCfg = getThermalPrinterConfig();
   const pageW = printerCfg.paperWidth === '58mm' ? '58mm' : '80mm';
   const bodyW = printerCfg.paperWidth === '58mm' ? '50mm' : '72mm';
+  const fontFamily =
+    tpl.fontStyle === 'THERMAL_MONO'
+      ? '"Cascadia Mono", Consolas, "Courier New", monospace'
+      : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
 
   const billHtml = `
     <!DOCTYPE html>
@@ -352,100 +448,90 @@ export async function printCustomerBill(
             margin: 0 auto;
             padding: 3mm 2mm 6mm 2mm;
             width: ${bodyW};
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            font-size: 14.5px;
-            font-weight: 700;
+            font-family: ${fontFamily};
+            font-size: 11.5px;
+            font-weight: 500;
             color: #000000;
             line-height: 1.35;
+            font-variant-numeric: tabular-nums;
           }
           .center { text-align: center; }
-          .bold { font-weight: 900; }
+          .bold { font-weight: 700; }
           .outlet-name {
-            font-size: 28px;
-            font-weight: 950;
-            letter-spacing: 0.08em;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
             color: #000000;
             text-transform: uppercase;
             margin-bottom: 2px;
-            line-height: 1.1;
+            line-height: 1.2;
           }
-          .outlet-sub {
-            font-size: 13px;
-            font-weight: 800;
-            color: #000000;
-            margin-bottom: 4px;
-          }
+          .outlet-sub { font-size: 10.5px; color: #000000; margin-bottom: 2px; }
           .bill-title {
-            font-size: 16px;
-            font-weight: 950;
+            font-size: 12px;
+            font-weight: 700;
             color: #000000;
-            border-top: 2.5px solid #000000;
-            border-bottom: 2.5px solid #000000;
-            padding: 5px 0;
-            margin: 8px 0;
-            letter-spacing: 0.05em;
+            border-top: 1px dashed #000000;
+            border-bottom: 1px dashed #000000;
+            padding: 4px 0;
+            margin: 6px 0;
+            letter-spacing: 0.06em;
           }
-          .divider { border-top: 2px dashed #000000; margin: 8px 0; }
-          .double-divider { border-top: 3px solid #000000; margin: 8px 0; }
+          .divider { border-top: 1px dashed #000000; margin: 6px 0; }
           table { width: 100%; border-collapse: collapse; color: #000000; }
-          .totals-table td { padding: 4px 0; font-size: 14.5px; font-weight: 800; }
+          .totals-table td { padding: 2px 0; font-size: 11.5px; }
           .grand-total {
-            font-size: 18.5px;
-            font-weight: 950;
+            font-size: 14px;
+            font-weight: 700;
             color: #000000;
-            border-top: 2.5px solid #000000;
-            border-bottom: 2.5px solid #000000;
-          }
-          .balance-due {
-            font-size: 15px;
-            font-weight: 900;
-          }
-          .status-stamp {
-            text-align: center;
-            font-size: 16px;
-            font-weight: 950;
-            padding: 6px;
-            margin: 12px 0;
-            border: 3px solid #000000;
-            color: #000000;
-            letter-spacing: 0.05em;
+            border-top: 1px dashed #000000;
+            border-bottom: 1px dashed #000000;
           }
           .footer-msg {
             text-align: center;
-            font-size: 13px;
-            font-weight: 800;
+            font-size: 10.5px;
             color: #000000;
-            margin-top: 14px;
+            margin-top: 8px;
             line-height: 1.4;
+            white-space: pre-line;
           }
         </style>
       </head>
       <body>
         <div class="center">
-          <div class="outlet-name">${data.outletName || "DUPPATI"}</div>
-          <div class="outlet-sub">${data.outletAddress || 'Textiles & Boutiques • Flagship Store'}</div>
-          <div style="font-size: 13px; font-weight: 800;">GSTIN: 36AABCU9603R1ZM</div>
-          <div class="bill-title">${isPaid ? 'TAX INVOICE & CASH MEMO' : 'BILL ESTIMATE (UNPAID)'}</div>
+          ${tpl.showLogo && logoUrl ? `<div style="margin-bottom: 4px;"><img src="${logoUrl}" style="max-width: ${tpl.logoWidthPx || 140}px; max-height: 75px; object-fit: contain;" /></div>` : ''}
+          <div class="outlet-name">${storeName}</div>
+          ${storeAddress ? `<div class="outlet-sub">${storeAddress}</div>` : ''}
+          ${storePhone ? `<div class="outlet-sub">Ph: ${storePhone}</div>` : ''}
+          ${storeGstin ? `<div class="outlet-sub bold">GSTIN: ${storeGstin}</div>` : ''}
+          <div class="bill-title">${billTitle}</div>
         </div>
 
-        <table style="margin: 6px 0; font-size: 13.5px; font-weight: 800;">
+        <table style="margin: 4px 0; font-size: 10.5px;">
           <tr>
-            <td><strong>Invoice:</strong> #${data.invoiceNumber || data.orderNumber}</td>
-            <td style="text-align: right;"><strong>Date:</strong> ${new Date(data.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
+            <td><strong>Bill No:</strong> ${data.invoiceNumber || data.orderNumber}</td>
+            <td style="text-align: right;">${new Date(data.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
           </tr>
           <tr>
-            <td><strong>Counter:</strong> #01</td>
-            <td style="text-align: right;"><strong>Time:</strong> ${new Date(data.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+            <td><strong>Items:</strong> ${data.items.length} (${totalQty} Qty)</td>
+            <td style="text-align: right;">${new Date(data.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
           </tr>
+          ${
+            data.customerName && data.customerName !== 'Walk-in Guest'
+              ? `<tr><td colspan="2"><strong>Customer:</strong> ${data.customerName}${data.customerPhone ? ` (${data.customerPhone})` : ''}</td></tr>`
+              : ''
+          }
         </table>
 
-        <div class="double-divider"></div>
+        <div class="divider"></div>
 
         <table>
           <thead>
-            <tr style="border-bottom: 2px solid #000; text-align: left; font-size: 13.5px; font-weight: 950;">
-              <th style="padding-bottom: 5px;">ITEM &amp; DETAILS</th>
-              <th style="text-align: right; padding-bottom: 5px;">AMOUNT</th>
+            <tr style="border-bottom: 1px dashed #000; font-size: 10.5px; font-weight: 700;">
+              <th style="text-align: left; padding-bottom: 3px;">ITEM / HSN</th>
+              <th style="text-align: center; padding: 0 4px 3px 4px;">QTY</th>
+              <th style="text-align: right; padding: 0 4px 3px 4px;">RATE</th>
+              <th style="text-align: right; padding-bottom: 3px;">AMT</th>
             </tr>
           </thead>
           <tbody>
@@ -457,49 +543,45 @@ export async function printCustomerBill(
 
         <table class="totals-table">
           <tr>
-            <td>Subtotal:</td>
-            <td style="text-align: right; font-weight: 900;">₹${data.subtotal.toFixed(2)}</td>
+            <td>Taxable Subtotal:</td>
+            <td style="text-align: right;">₹${data.subtotal.toFixed(2)}</td>
           </tr>
           ${
             data.discountAmount > 0
               ? `
             <tr>
               <td>Discount:</td>
-              <td style="text-align: right; font-weight: 900;">-₹${data.discountAmount.toFixed(2)}</td>
+              <td style="text-align: right;">-₹${data.discountAmount.toFixed(2)}</td>
             </tr>
           `
               : ''
           }
           <tr>
-            <td>CGST (2.5%):</td>
-            <td style="text-align: right; font-weight: 900;">₹${(data.taxAmount / 2).toFixed(2)}</td>
+            <td>CGST:</td>
+            <td style="text-align: right;">₹${(data.taxAmount / 2).toFixed(2)}</td>
           </tr>
           <tr>
-            <td>SGST (2.5%):</td>
-            <td style="text-align: right; font-weight: 900;">₹${(data.taxAmount / 2).toFixed(2)}</td>
+            <td>SGST:</td>
+            <td style="text-align: right;">₹${(data.taxAmount - data.taxAmount / 2).toFixed(2)}</td>
           </tr>
           <tr class="grand-total">
-            <td style="padding: 7px 0;">NET PAYABLE:</td>
-            <td style="text-align: right; padding: 7px 0;">₹${data.totalAmount.toFixed(2)}</td>
+            <td style="padding: 5px 0;">NET PAYABLE:</td>
+            <td style="text-align: right; padding: 5px 0;">₹${data.totalAmount.toFixed(2)}</td>
           </tr>
           ${paymentsHtml}
-          <tr class="balance-due">
-            <td style="padding-top: 5px;">BALANCE DUE:</td>
-            <td style="text-align: right; padding-top: 5px;">
-              ₹${data.balanceDue.toFixed(2)}
-            </td>
-          </tr>
+          ${
+            data.balanceDue > 0.01
+              ? `<tr><td class="bold">BALANCE DUE:</td><td style="text-align: right;" class="bold">₹${data.balanceDue.toFixed(2)}</td></tr>`
+              : ''
+          }
         </table>
 
-        <div class="status-stamp">
-          ${isPaid ? '✓ PAID IN FULL' : '⚠ PAYMENT PENDING'}
-        </div>
+        ${gstBreakupHtml}
 
-        <div class="footer-msg">
-          <div>Thank you for shopping at DUPPATI!</div>
-          <div>🌿 7 Days Return / Size Exchange with this bill.</div>
-          <div>Please visit us again.</div>
-        </div>
+        <div class="divider"></div>
+
+        <div class="footer-msg">${footerText}</div>
+        ${invoiceBarcodeSvg ? `<div class="center" style="margin-top: 6px;">${invoiceBarcodeSvg}</div>` : ''}
       </body>
     </html>
   `;

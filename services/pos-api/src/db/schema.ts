@@ -12,6 +12,16 @@ import {
 
 export const textileSchema = pgSchema('textile_pos');
 
+export interface StoreReceiptOptions {
+  showLogo?: boolean;
+  logoWidthPx?: number;
+  showHsn?: boolean;
+  showGstBreakup?: boolean;
+  showMrpSavings?: boolean;
+  showInvoiceBarcode?: boolean;
+  fontStyle?: 'THERMAL_MONO' | 'RETAIL_SANS';
+}
+
 export const stores = textileSchema.table('stores', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: text('name').notNull(),
@@ -19,7 +29,18 @@ export const stores = textileSchema.table('stores', {
   gstin: text('gstin').notNull().default(''),
   phone: text('phone').notNull().default(''),
   invoicePrefix: text('invoice_prefix').notNull().default('INV'),
+  receiptTitle: text('receipt_title').notNull().default('TAX INVOICE'),
   receiptFooter: text('receipt_footer').notNull().default('7 Days Return / Size Exchange with Digital Bill. Thank you!'),
+  receiptLogoUrl: text('receipt_logo_url').notNull().default(''),
+  receiptOptions: jsonb('receipt_options').$type<StoreReceiptOptions>().notNull().default({
+    showLogo: true,
+    logoWidthPx: 140,
+    showHsn: true,
+    showGstBreakup: true,
+    showMrpSavings: true,
+    showInvoiceBarcode: true,
+    fontStyle: 'THERMAL_MONO',
+  }),
   lowStockThreshold: integer('low_stock_threshold').notNull().default(3),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

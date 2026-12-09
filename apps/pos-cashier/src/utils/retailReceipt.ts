@@ -9,7 +9,14 @@ export function createRetailReceipt({ store, invoice }: RetailInvoiceDetail): Cu
     invoiceNumber: invoice.invoiceNumber,
     orderType: 'COUNTER',
     createdAt: invoice.createdAt,
-    items: invoice.items.map((item) => ({ ...item, name: item.itemName })),
+    customerName: invoice.customerName,
+    customerPhone: invoice.customerPhone,
+    items: invoice.items.map((item) => ({
+      ...item,
+      name: item.itemName,
+      hsnCode: item.hsnCode,
+      taxRate: item.taxRate,
+    })),
     subtotal: invoice.subtotal,
     taxAmount: invoice.taxAmount,
     discountAmount: invoice.discountAmount,
@@ -19,5 +26,10 @@ export function createRetailReceipt({ store, invoice }: RetailInvoiceDetail): Cu
     balanceDue: 0,
     outletName: store.name,
     outletAddress: store.address,
+    outletPhone: store.phone,
+    outletGstin: store.gstin,
+    receiptTitle: store.receiptTitle,
+    receiptFooter: store.receiptFooter,
+    receiptLogoUrl: store.receiptLogoUrl,
   };
 }

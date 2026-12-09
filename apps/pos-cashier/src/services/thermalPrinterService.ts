@@ -11,7 +11,88 @@ export interface ThermalPrinterConfig {
   buzzerOnKOT: boolean;
 }
 
+export interface ReceiptTemplateSettings {
+  storeName: string;
+  address: string;
+  phone: string;
+  gstin: string;
+  receiptTitle: string;
+  receiptFooter: string;
+  receiptLogoUrl: string;
+  showLogo: boolean;
+  logoWidthPx: number;
+  showHsn: boolean;
+  showGstBreakup: boolean;
+  showMrpSavings: boolean;
+  showInvoiceBarcode: boolean;
+  fontStyle: 'THERMAL_MONO' | 'RETAIL_SANS';
+}
+
 const STORAGE_KEY = 'krunnex_pos_thermal_printer_config';
+const RECEIPT_TEMPLATE_STORAGE_KEY = 'krunnex_pos_receipt_template_settings';
+
+export const DEFAULT_RECEIPT_TEMPLATE_SETTINGS: ReceiptTemplateSettings = {
+  storeName: 'DUPPATI (Banjara Hills)',
+  address: 'Road No. 12, Banjara Hills, Hyderabad',
+  phone: '',
+  gstin: '',
+  receiptTitle: 'TAX INVOICE',
+  receiptFooter: '7 Days Return / Size Exchange with Original Bill.\nThank you for shopping at DUPPATI!',
+  receiptLogoUrl: '',
+  showLogo: true,
+  logoWidthPx: 140,
+  showHsn: true,
+  showGstBreakup: true,
+  showMrpSavings: true,
+  showInvoiceBarcode: true,
+  fontStyle: 'THERMAL_MONO',
+};
+
+export function getReceiptTemplateSettings(): ReceiptTemplateSettings {
+  try {
+    const raw = localStorage.getItem(RECEIPT_TEMPLATE_STORAGE_KEY);
+    if (raw) {
+      return { ...DEFAULT_RECEIPT_TEMPLATE_SETTINGS, ...JSON.parse(raw) };
+    }
+  } catch {
+    // fallback
+  }
+  return { ...DEFAULT_RECEIPT_TEMPLATE_SETTINGS };
+}
+
+export function saveReceiptTemplateSettings(settings: ReceiptTemplateSettings): void {
+  try {
+    localStorage.setItem(RECEIPT_TEMPLATE_STORAGE_KEY, JSON.stringify(settings));
+  } catch (err) {
+    console.error('Failed to save receipt template settings', err);
+  }
+}
+
+export function syncReceiptTemplateFromStore(store: {
+  name?: string;
+  address?: string;
+  phone?: string;
+  gstin?: string;
+  receiptTitle?: string;
+  receiptFooter?: string;
+  receiptLogoUrl?: string;
+  receiptOptions?: Partial<ReceiptTemplateSettings>;
+}): ReceiptTemplateSettings {
+  const current = getReceiptTemplateSettings();
+  const merged: ReceiptTemplateSettings = {
+    ...current,
+    ...(store.name ? { storeName: store.name } : {}),
+    ...(store.address !== undefined ? { address: store.address } : {}),
+    ...(store.phone !== undefined ? { phone: store.phone } : {}),
+    ...(store.gstin !== undefined ? { gstin: store.gstin } : {}),
+    ...(store.receiptTitle ? { receiptTitle: store.receiptTitle } : {}),
+    ...(store.receiptFooter ? { receiptFooter: store.receiptFooter } : {}),
+    ...(store.receiptLogoUrl !== undefined ? { receiptLogoUrl: store.receiptLogoUrl } : {}),
+    ...(store.receiptOptions || {}),
+  };
+  saveReceiptTemplateSettings(merged);
+  return merged;
+}
 
 export function getThermalPrinterConfig(): ThermalPrinterConfig {
   try {

@@ -888,7 +888,17 @@ export class PosApiClient {
   public async login(email: string, password: string): Promise<{
     token: string;
     user: { id: string; name: string; email: string; role: 'admin' | 'cashier' };
-    store: { id: string; name: string; address: string; gstin: string; phone: string };
+    store: {
+      id: string;
+      name: string;
+      address: string;
+      gstin: string;
+      phone: string;
+      receiptTitle?: string;
+      receiptFooter?: string;
+      receiptLogoUrl?: string;
+      receiptOptions?: Record<string, unknown>;
+    };
   }> {
     const res = await fetch(`${this.config.baseUrl}/api/v1/auth/login`, {
       method: 'POST',
@@ -935,7 +945,17 @@ export class PosApiClient {
     items: Array<{ productId: string; variantId?: string | null; quantity: number }>;
     payments: Array<{ method: 'CASH' | 'UPI' | 'CARD' | 'OTHER'; amount: number; referenceNo?: string }>;
   }): Promise<{
-    store: { id: string; name: string; address: string; gstin: string; phone: string };
+    store: {
+      id: string;
+      name: string;
+      address: string;
+      gstin: string;
+      phone: string;
+      receiptTitle?: string;
+      receiptFooter?: string;
+      receiptLogoUrl?: string;
+      receiptOptions?: Record<string, unknown>;
+    };
     invoice: {
       id: string;
       invoiceNumber: string;
@@ -1162,7 +1182,18 @@ export class PosApiClient {
     gstin?: string;
     phone?: string;
     invoicePrefix?: string;
+    receiptTitle?: string;
     receiptFooter?: string;
+    receiptLogoUrl?: string;
+    receiptOptions?: {
+      showLogo?: boolean;
+      logoWidthPx?: number;
+      showHsn?: boolean;
+      showGstBreakup?: boolean;
+      showMrpSavings?: boolean;
+      showInvoiceBarcode?: boolean;
+      fontStyle?: 'THERMAL_MONO' | 'RETAIL_SANS';
+    };
     lowStockThreshold?: number;
   }) {
     const res = await fetch(`${this.config.baseUrl}/api/v1/store`, {

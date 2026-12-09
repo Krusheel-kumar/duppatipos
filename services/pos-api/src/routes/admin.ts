@@ -26,7 +26,20 @@ const updateStoreSchema = z.object({
   gstin: z.string().max(30).optional(),
   phone: z.string().max(30).optional(),
   invoicePrefix: z.string().min(1).max(10).optional(),
-  receiptFooter: z.string().max(300).optional(),
+  receiptTitle: z.string().min(1).max(80).optional(),
+  receiptFooter: z.string().max(600).optional(),
+  receiptLogoUrl: z.string().max(350000).optional(),
+  receiptOptions: z
+    .object({
+      showLogo: z.boolean().optional(),
+      logoWidthPx: z.number().int().min(60).max(260).optional(),
+      showHsn: z.boolean().optional(),
+      showGstBreakup: z.boolean().optional(),
+      showMrpSavings: z.boolean().optional(),
+      showInvoiceBarcode: z.boolean().optional(),
+      fontStyle: z.enum(['THERMAL_MONO', 'RETAIL_SANS']).optional(),
+    })
+    .optional(),
   lowStockThreshold: z.number().int().min(0).max(100).optional(),
 });
 

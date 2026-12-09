@@ -321,7 +321,10 @@ export async function invoiceRoutes(app: FastifyInstance) {
             address: store.address,
             gstin: store.gstin,
             phone: store.phone,
+            receiptTitle: store.receiptTitle,
             receiptFooter: store.receiptFooter,
+            receiptLogoUrl: store.receiptLogoUrl,
+            receiptOptions: store.receiptOptions,
           },
           invoice: {
             id: createdInvoice.id,
