@@ -73,8 +73,8 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
   const [activeMode, setActiveMode] = useState<'BATCH' | 'SINGLE'>(initialProduct ? 'SINGLE' : initialMode);
 
   // Studio Settings
-  const [storeName, setStoreName] = useState<string>('KRUNNEX LUXE RETAIL');
-  const [sheetLayout, setSheetLayout] = useState<SheetLayoutType>('A4_24_UP');
+  const [storeName, setStoreName] = useState<string>('DUPPATI');
+  const [sheetLayout, setSheetLayout] = useState<SheetLayoutType>('THERMAL_ROLL_50x25');
   const [barcodeFormat, setBarcodeFormat] = useState<BarcodeSymbology>('CODE128');
   const [showMrp, setShowMrp] = useState<boolean>(true);
   const [showHsn, setShowHsn] = useState<boolean>(true);
@@ -709,6 +709,171 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
     `);
 
     printWindow.document.close();
+  };
+
+  // Render a crisp 50mm x 25mm (600x300 px @ ~305 DPI) PNG data URL for Bluetooth thermal label printers
+  const render50x25LabelPng = async (item: BatchTagItem): Promise<string> => {
+    const W = 600;
+    const H = 300;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+
+    // White thermal background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#000000';
+    ctx.textBaseline = 'top';
+
+    // 1. Store Name (top)
+    ctx.font = '900 17px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText((storeName || 'DUPPATI').toUpperCase(), W / 2, 10, W - 24);
+
+    // 2. Product Name
+    ctx.font = 'bold 20px Arial, sans-serif';
+    const title = item.productName.length > 34 ? `${item.productName.slice(0, 32)}..` : item.productName;
+    ctx.fillText(title, W / 2, 34, W - 24);
+
+    // 3. Variant / Category subtitle
+    let yCursor = 60;
+    if (showVariantDetails && item.variantName) {
+      ctx.font = '600 15px Arial, sans-serif';
+      ctx.fillStyle = '#222222';
+      ctx.fillText(item.variantName, W / 2, yCursor, W - 24);
+      yCursor += 22;
+      ctx.fillStyle = '#000000';
+    }
+
+    // 4. Barcode / QR Visual
+    const barcodeTop = yCursor + 2;
+    const barcodeHeight = 110;
+    if (barcodeFormat === 'QR') {
+      const qrData = await QRCode.toDataURL(item.barcode, { width: 120, margin: 0 });
+      await new Promise<void>((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, (W - 115) / 2, barcodeTop, 115, 115);
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = qrData;
+      });
+    } else {
+      const bcCanvas = document.createElement('canvas');
+      try {
+        JsBarcode(bcCanvas, item.barcode, {
+          format: 'CODE128',
+          lineColor: '#000000',
+          background: '#ffffff',
+          width: 3,
+          height: barcodeHeight,
+          displayValue: false,
+          margin: 0,
+        });
+        const maxBcW = barcodeFormat === 'DUAL' ? 400 : 520;
+        const drawW = Math.min(maxBcW, bcCanvas.width);
+        const startX = barcodeFormat === 'DUAL' ? 28 : (W - drawW) / 2;
+        ctx.drawImage(bcCanvas, startX, barcodeTop, drawW, barcodeHeight);
+
+        if (barcodeFormat === 'DUAL') {
+          const qrData = await QRCode.toDataURL(item.barcode, { width: 110, margin: 0 });
+          await new Promise<void>((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              ctx.drawImage(img, W - 135, barcodeTop + 2, 106, 106);
+              resolve();
+            };
+            img.onerror = () => resolve();
+            img.src = qrData;
+          });
+        }
+      } catch {
+        ctx.font = 'bold 18px monospace';
+        ctx.fillText(item.barcode, W / 2, barcodeTop + 40);
+      }
+    }
+
+    // 5. Barcode Human-Readable Number
+    ctx.font = 'bold 19px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#000000';
+    ctx.fillText(item.barcode, W / 2, barcodeTop + barcodeHeight + 6, W - 24);
+
+    // 6. Divider + Bottom Price / HSN / MRP Row
+    const footerY = H - 38;
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(16, footerY - 6);
+    ctx.lineTo(W - 16, footerY - 6);
+    ctx.stroke();
+
+    ctx.font = 'bold 16px Arial, sans-serif';
+    if (showHsn && item.hsnCode) {
+      ctx.textAlign = 'left';
+      ctx.fillText(`HSN: ${item.hsnCode}`, 18, footerY);
+    }
+
+    if (showMrp && item.mrp > 0) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#444444';
+      const mrpText = `MRP ₹${item.mrp.toFixed(0)}`;
+      ctx.fillText(mrpText, W / 2, footerY);
+      const metrics = ctx.measureText(mrpText);
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - metrics.width / 2, footerY + 8);
+      ctx.lineTo(W / 2 + metrics.width / 2, footerY + 8);
+      ctx.stroke();
+      ctx.fillStyle = '#000000';
+    }
+
+    ctx.font = '900 21px Arial, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`₹${item.price.toFixed(0)}`, W - 18, footerY - 2);
+
+    return canvas.toDataURL('image/png');
+  };
+
+  const triggerPngDownload = (dataUrl: string, fileName: string) => {
+    if (!dataUrl) return;
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleDownloadSingleLabelPng = async () => {
+    const item: BatchTagItem = {
+      id: singleProdId,
+      productId: singleProdId,
+      productName: currentSingleProd?.name || 'Product',
+      categoryName: currentSingleProd?.category?.name || 'Textiles',
+      variantName: singleVariantDetail,
+      barcode: singleBarcodeValue,
+      hsnCode: singleHsnCode,
+      mrp: singleMrpValue,
+      price: singleSellingPrice,
+      quantity: singleQuantity,
+      selected: true,
+    };
+    const dataUrl = await render50x25LabelPng(item);
+    const safeCode = (item.barcode || 'label').replace(/[^a-zA-Z0-9_-]/g, '_');
+    triggerPngDownload(dataUrl, `${safeCode}-50x25mm.png`);
+  };
+
+  const handleDownloadBatchLabelsPng = async () => {
+    const selectedItems = batchItems.filter((item) => item.selected && item.quantity > 0);
+    for (const item of selectedItems) {
+      const dataUrl = await render50x25LabelPng(item);
+      const safeCode = (item.barcode || 'label').replace(/[^a-zA-Z0-9_-]/g, '_');
+      triggerPngDownload(dataUrl, `${safeCode}-50x25mm.png`);
+      await new Promise((r) => setTimeout(r, 120));
+    }
   };
 
   if (!isOpen) return null;
@@ -1785,50 +1950,88 @@ export const BarcodeLabelModal: React.FC<BarcodeLabelModalProps> = ({
             </button>
 
             {activeMode === 'BATCH' ? (
-              <button
-                type="button"
-                onClick={handlePrintBatchSheet}
-                disabled={totalStickersCount === 0}
-                style={{
-                  background: totalStickersCount === 0 ? '#cbd5e1' : 'linear-gradient(135deg, #047857 0%, #059669 100%)',
-                  border: 'none',
-                  padding: '9px 24px',
-                  borderRadius: '8px',
-                  fontSize: '0.88rem',
-                  fontWeight: 800,
-                  color: '#ffffff',
-                  cursor: totalStickersCount === 0 ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  boxShadow: totalStickersCount === 0 ? 'none' : '0 4px 12px rgba(4, 120, 87, 0.35)',
-                }}
-              >
-                <IconPrinter size={16} />
-                <span>Print {totalStickersCount} Label(s) (Batch Sheet)</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleDownloadBatchLabelsPng}
+                  disabled={totalStickersCount === 0}
+                  style={{
+                    background: '#ffffff',
+                    border: '1.5px solid #047857',
+                    padding: '9px 18px',
+                    borderRadius: '8px',
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    color: totalStickersCount === 0 ? '#94a3b8' : '#047857',
+                    borderColor: totalStickersCount === 0 ? '#cbd5e1' : '#047857',
+                    cursor: totalStickersCount === 0 ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  Download 50×25mm PNG
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrintBatchSheet}
+                  disabled={totalStickersCount === 0}
+                  style={{
+                    background: totalStickersCount === 0 ? '#cbd5e1' : 'linear-gradient(135deg, #047857 0%, #059669 100%)',
+                    border: 'none',
+                    padding: '9px 24px',
+                    borderRadius: '8px',
+                    fontSize: '0.88rem',
+                    fontWeight: 800,
+                    color: '#ffffff',
+                    cursor: totalStickersCount === 0 ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    boxShadow: totalStickersCount === 0 ? 'none' : '0 4px 12px rgba(4, 120, 87, 0.35)',
+                  }}
+                >
+                  <IconPrinter size={16} />
+                  <span>Print {totalStickersCount} Label(s) (Batch Sheet)</span>
+                </button>
+              </>
             ) : (
-              <button
-                type="button"
-                onClick={handlePrintSingleLabel}
-                style={{
-                  background: 'linear-gradient(135deg, #047857 0%, #059669 100%)',
-                  border: 'none',
-                  padding: '9px 24px',
-                  borderRadius: '8px',
-                  fontSize: '0.88rem',
-                  fontWeight: 800,
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  boxShadow: '0 4px 12px rgba(4, 120, 87, 0.35)',
-                }}
-              >
-                <IconPrinter size={16} />
-                <span>Print {singleQuantity} Label(s)</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleDownloadSingleLabelPng}
+                  style={{
+                    background: '#ffffff',
+                    border: '1.5px solid #047857',
+                    padding: '9px 18px',
+                    borderRadius: '8px',
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    color: '#047857',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Download 50×25mm PNG
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrintSingleLabel}
+                  style={{
+                    background: 'linear-gradient(135deg, #047857 0%, #059669 100%)',
+                    border: 'none',
+                    padding: '9px 24px',
+                    borderRadius: '8px',
+                    fontSize: '0.88rem',
+                    fontWeight: 800,
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    boxShadow: '0 4px 12px rgba(4, 120, 87, 0.35)',
+                  }}
+                >
+                  <IconPrinter size={16} />
+                  <span>Print {singleQuantity} Label(s)</span>
+                </button>
+              </>
             )}
           </div>
         </div>
