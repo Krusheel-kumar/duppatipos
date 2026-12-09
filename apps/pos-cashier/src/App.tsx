@@ -1480,19 +1480,21 @@ export function App() {
 
         </>
       )}
-      <aside className="register-payment-column" hidden={activeNav !== 'new-order' || orderType === 'DINE_IN'}>
-        <RetailCheckoutPanel key={retailSaleSequence} cartItems={cartItems}
-          onSignIn={() => setIsLoginModalOpen(true)}
-          onBusyChange={setRetailBusy}
-          onCheckoutSuccess={(invoiceNumber) => {
-            setRetailInvoice(invoiceNumber);
-            setApiError(null);
-            setOrderSuccessMessage(null);
-            void loadAllOrders();
-          }}
-          onNextSale={handleNewOrder}
-        />
-      </aside>
+      {activeNav === 'new-order' && orderType !== 'DINE_IN' && (
+        <aside className="register-payment-column">
+          <RetailCheckoutPanel key={retailSaleSequence} cartItems={cartItems}
+            onSignIn={() => setIsLoginModalOpen(true)}
+            onBusyChange={setRetailBusy}
+            onCheckoutSuccess={(invoiceNumber) => {
+              setRetailInvoice(invoiceNumber);
+              setApiError(null);
+              setOrderSuccessMessage(null);
+              void loadAllOrders();
+            }}
+            onNextSale={handleNewOrder}
+          />
+        </aside>
+      )}
     </div>
 
       {(apiError || orderSuccessMessage || (catalogError && products.length > 0)) && (
