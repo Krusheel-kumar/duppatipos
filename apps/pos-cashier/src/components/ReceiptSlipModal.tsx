@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import type { CustomerBillPrintData } from '../utils/printReceipt';
 import { printCustomerBill } from '../utils/printReceipt';
-import { printCustomerBillESCPOS, isWebUSBSupported, pairWebUsbPrinter } from '../services/thermalPrinterService';
+import {
+  printCustomerBillESCPOS,
+  getThermalPrinterConfig,
+  isWebUSBSupported,
+  isWebSerialSupported,
+  pairWebUsbPrinter,
+  pairWebSerialPrinter,
+} from '../services/thermalPrinterService';
 import { IconPrinter, IconWhatsApp, IconCheckCircle } from './icons';
 
 interface ReceiptSlipModalProps {
@@ -77,30 +84,38 @@ Thank you for shopping with us! 🌿`;
     window.open(waUrl, '_blank');
   };
 
-  // Direct Hardware Thermal USB Print (Zero Windows Dialogs)
+  // Smart Thermal Print: respects saved Printer Settings (System 80mm USB / WebSerial / WebUSB)
+  const printerConfig = getThermalPrinterConfig();
   const handleDirectUsbPrint = async () => {
     setIsPrintingUsb(true);
     setUsbStatus(null);
     try {
+      if (printerConfig.connection === 'BROWSER_POPUP') {
+        printCustomerBill(data);
+        setUsbStatus(`✓ Sent to ${printerConfig.paperWidth} System Thermal Printer!`);
+        return;
+      }
+
       const printed = await printCustomerBillESCPOS(data);
       if (printed) {
         setUsbStatus('✓ Receipt printed directly to thermal printer!');
-      } else {
-        // Need to pair device
-        if (isWebUSBSupported()) {
-          const devName = await pairWebUsbPrinter();
+      } else if (printerConfig.connection === 'WEB_SERIAL') {
+        if (isWebSerialSupported()) {
+          const devName = await pairWebSerialPrinter();
           const retryPrinted = await printCustomerBillESCPOS(data);
-          if (retryPrinted) {
-            setUsbStatus(`✓ Connected to ${devName} and printed!`);
-          } else {
-            setUsbStatus(`Connected to ${devName}.`);
-          }
+          setUsbStatus(retryPrinted ? `✓ Connected to ${devName} and printed!` : `Connected to ${devName}.`);
         } else {
-          setUsbStatus('WebUSB not supported on this browser. Use Chrome/Edge or System Print.');
+          setUsbStatus('WebSerial not supported on this browser. Use Chrome/Edge or System Print.');
         }
+      } else if (isWebUSBSupported()) {
+        const devName = await pairWebUsbPrinter();
+        const retryPrinted = await printCustomerBillESCPOS(data);
+        setUsbStatus(retryPrinted ? `✓ Connected to ${devName} and printed!` : `Connected to ${devName}.`);
+      } else {
+        setUsbStatus('WebUSB not supported on this browser. Use Chrome/Edge or System Print.');
       }
     } catch (err: any) {
-      setUsbStatus(`USB: ${err?.message || 'Device error'}`);
+      setUsbStatus(`Printer: ${err?.message || 'Device error'}`);
     } finally {
       setIsPrintingUsb(false);
     }
@@ -410,10 +425,18 @@ Thank you for shopping with us! 🌿`;
                 justifyContent: 'center',
                 gap: '6px',
               }}
-              title="Prints directly to USB Thermal Printer with zero popups"
+              title="Prints receipt using your selected Thermal Printer mode"
             >
               <IconPrinter size={16} />
-              <span>{isPrintingUsb ? 'Printing...' : 'Direct USB Thermal'}</span>
+              <span>
+                {isPrintingUsb
+                  ? 'Printing...'
+                  : printerConfig.connection === 'BROWSER_POPUP'
+                  ? `Print ${printerConfig.paperWidth} Receipt`
+                  : printerConfig.connection === 'WEB_SERIAL'
+                  ? 'Direct Serial Thermal'
+                  : 'Direct USB Thermal'}
+              </span>
             </button>
           </div>
 

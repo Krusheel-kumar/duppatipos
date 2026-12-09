@@ -1,5 +1,5 @@
 import { ESCPOSBuilder } from '../utils/escposBuilder';
-import type { CustomerBillPrintData, KOTPrintData } from '../utils/printReceipt';
+import { printHtmlViaHiddenIframe, type CustomerBillPrintData, type KOTPrintData } from '../utils/printReceipt';
 
 export type ThermalPrinterConnection = 'WEB_USB' | 'WEB_SERIAL' | 'BROWSER_POPUP';
 
@@ -21,7 +21,7 @@ export function getThermalPrinterConfig(): ThermalPrinterConfig {
     // fallback
   }
   return {
-    connection: 'WEB_USB',
+    connection: 'BROWSER_POPUP',
     paperWidth: '80mm',
     autoCut: true,
     openCashDrawerOnCash: true,
@@ -336,6 +336,40 @@ export function buildKOTESCPOS(data: KOTPrintData, config = getThermalPrinterCon
  */
 export async function printTestReceipt(): Promise<boolean> {
   const config = getThermalPrinterConfig();
+  if (config.connection === 'BROWSER_POPUP') {
+    const pageW = config.paperWidth === '58mm' ? '58mm' : '80mm';
+    const bodyW = config.paperWidth === '58mm' ? '52mm' : '74mm';
+    printHtmlViaHiddenIframe(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Duppati POS - 80mm Test Receipt</title>
+          <style>
+            @page { size: ${pageW} auto; margin: 0; }
+            html, body { margin: 0; padding: 4mm 3mm 12mm 3mm; width: ${bodyW}; font-family: Arial, sans-serif; color: #000; font-size: 13px; }
+            .center { text-align: center; }
+            .line { border-top: 1.5px dashed #000; margin: 6px 0; }
+            .row { display: flex; justify-content: space-between; font-weight: 700; margin: 3px 0; }
+          </style>
+        </head>
+        <body>
+          <div class="center">
+            <div style="font-size: 20px; font-weight: 900;">DUPPATI (Banjara Hills)</div>
+            <div style="font-size: 12px; font-weight: 700;">${pageW} Thermal Printer Test</div>
+          </div>
+          <div class="line"></div>
+          <div class="row"><span>Status:</span><span>CONNECTED [OK]</span></div>
+          <div class="row"><span>Paper Width:</span><span>${pageW}</span></div>
+          <div class="row"><span>Date:</span><span>${new Date().toLocaleDateString('en-IN')}</span></div>
+          <div class="row"><span>Time:</span><span>${new Date().toLocaleTimeString()}</span></div>
+          <div class="line"></div>
+          <div class="center" style="font-weight: 700;">If this prints cleanly, your 80mm printer is ready!</div>
+        </body>
+      </html>
+    `);
+    return true;
+  }
+
   const builder = new ESCPOSBuilder({ paperWidth: config.paperWidth });
 
   builder

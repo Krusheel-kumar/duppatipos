@@ -1,4 +1,5 @@
 import type { OrderType } from '../types/pos';
+import { getThermalPrinterConfig } from '../services/thermalPrinterService';
 
 export interface KOTPrintData {
   orderNumber: string;
@@ -333,6 +334,10 @@ export async function printCustomerBill(
         .join('')
     : '<tr><td colspan="2" style="padding: 3px 0; font-weight: 800; color: #000;">No payment recorded yet</td></tr>';
 
+  const printerCfg = getThermalPrinterConfig();
+  const pageW = printerCfg.paperWidth === '58mm' ? '58mm' : '80mm';
+  const bodyW = printerCfg.paperWidth === '58mm' ? '52mm' : '74mm';
+
   const billHtml = `
     <!DOCTYPE html>
     <html>
@@ -340,13 +345,13 @@ export async function printCustomerBill(
         <title>Invoice #${data.invoiceNumber || data.orderNumber}</title>
         <style>
           @page {
-            size: 80mm auto;
+            size: ${pageW} auto;
             margin: 0;
           }
           html, body {
             margin: 0;
             padding: 4mm 3mm 20mm 3mm;
-            width: 74mm;
+            width: ${bodyW};
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             font-size: 14.5px;
             font-weight: 700;

@@ -151,19 +151,19 @@ export const PrinterSettingsModal: React.FC<PrinterSettingsModalProps> = ({ isOp
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
               <button
                 type="button"
-                onClick={() => setConfig({ ...config, connection: 'WEB_USB' })}
+                onClick={() => setConfig({ ...config, connection: 'BROWSER_POPUP' })}
                 style={{
                   padding: '10px',
                   borderRadius: '8px',
-                  border: config.connection === 'WEB_USB' ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                  backgroundColor: config.connection === 'WEB_USB' ? '#eff6ff' : '#f8fafc',
+                  border: config.connection === 'BROWSER_POPUP' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                  backgroundColor: config.connection === 'BROWSER_POPUP' ? '#eff6ff' : '#f8fafc',
                   fontWeight: 700,
-                  fontSize: '0.82rem',
+                  fontSize: '0.8rem',
                   cursor: 'pointer',
-                  color: config.connection === 'WEB_USB' ? '#1d4ed8' : '#334155',
+                  color: config.connection === 'BROWSER_POPUP' ? '#1d4ed8' : '#334155',
                 }}
               >
-                Direct WebUSB
+                System / USB Printer
               </button>
               <button
                 type="button"
@@ -174,7 +174,7 @@ export const PrinterSettingsModal: React.FC<PrinterSettingsModalProps> = ({ isOp
                   border: config.connection === 'WEB_SERIAL' ? '2px solid #2563eb' : '1px solid #cbd5e1',
                   backgroundColor: config.connection === 'WEB_SERIAL' ? '#eff6ff' : '#f8fafc',
                   fontWeight: 700,
-                  fontSize: '0.82rem',
+                  fontSize: '0.8rem',
                   cursor: 'pointer',
                   color: config.connection === 'WEB_SERIAL' ? '#1d4ed8' : '#334155',
                 }}
@@ -183,22 +183,28 @@ export const PrinterSettingsModal: React.FC<PrinterSettingsModalProps> = ({ isOp
               </button>
               <button
                 type="button"
-                onClick={() => setConfig({ ...config, connection: 'BROWSER_POPUP' })}
+                onClick={() => setConfig({ ...config, connection: 'WEB_USB' })}
                 style={{
                   padding: '10px',
                   borderRadius: '8px',
-                  border: config.connection === 'BROWSER_POPUP' ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                  backgroundColor: config.connection === 'BROWSER_POPUP' ? '#eff6ff' : '#f8fafc',
+                  border: config.connection === 'WEB_USB' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                  backgroundColor: config.connection === 'WEB_USB' ? '#eff6ff' : '#f8fafc',
                   fontWeight: 700,
-                  fontSize: '0.82rem',
+                  fontSize: '0.8rem',
                   cursor: 'pointer',
-                  color: config.connection === 'BROWSER_POPUP' ? '#1d4ed8' : '#334155',
+                  color: config.connection === 'WEB_USB' ? '#1d4ed8' : '#334155',
                 }}
               >
-                Browser Dialog
+                Raw WebUSB
               </button>
             </div>
           </div>
+
+          {config.connection === 'BROWSER_POPUP' && (
+            <div style={{ background: '#f0fdf4', padding: '12px', borderRadius: '10px', border: '1px solid #bbf7d0', fontSize: '0.82rem', color: '#166534' }}>
+              <strong>Recommended for 80mm USB Printers on Windows/Mac:</strong> Uses your installed OS printer driver directly. Click <strong>Test Print</strong> below and select your 80mm thermal printer in the print dialog (Margins: <em>None</em>, Scale: <em>100%</em>). For zero-popup silent printing, launch Chrome with <code>--kiosk-printing</code>.
+            </div>
+          )}
 
           {/* Device Pairing Actions */}
           {config.connection !== 'BROWSER_POPUP' && (
