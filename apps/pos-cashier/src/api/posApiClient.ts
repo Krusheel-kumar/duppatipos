@@ -1009,6 +1009,7 @@ export class PosApiClient {
   public async getDailyReport(date?: string): Promise<{
     date: string;
     billCount: number;
+    itemsSold?: number;
     grossSales: number;
     totalTax: number;
     totalDiscount: number;
@@ -1026,6 +1027,48 @@ export class PosApiClient {
       throw new Error(`Failed to fetch daily report (${res.status})`);
     }
 
+    return res.json();
+  }
+
+  public async getDateWiseSalesReport(from?: string, to?: string): Promise<{
+    from: string;
+    to: string;
+    summary: {
+      totalBills: number;
+      totalItemsSold: number;
+      grossSales: number;
+      totalDiscount: number;
+      totalTax: number;
+      totalCgst: number;
+      totalSgst: number;
+      netSales: number;
+      avgBillValue: number;
+      paymentBreakdown: Record<'CASH' | 'UPI' | 'CARD' | 'OTHER', number>;
+    };
+    days: Array<{
+      date: string;
+      billCount: number;
+      itemsSold: number;
+      grossSales: number;
+      totalDiscount: number;
+      totalTax: number;
+      totalCgst: number;
+      totalSgst: number;
+      netSales: number;
+      cashTotal: number;
+      upiTotal: number;
+      cardTotal: number;
+      otherTotal: number;
+    }>;
+  }> {
+    const url = new URL(`${this.config.baseUrl}/api/v1/reports/date-wise`);
+    if (from) url.searchParams.set('from', from);
+    if (to) url.searchParams.set('to', to);
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) throw new Error(`Failed to fetch date-wise sales (${res.status})`);
     return res.json();
   }
 

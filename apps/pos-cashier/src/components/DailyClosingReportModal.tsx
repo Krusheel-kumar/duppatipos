@@ -18,6 +18,7 @@ export const DailyClosingReportModal: React.FC<DailyClosingReportModalProps> = (
 }) => {
   const [liveReport, setLiveReport] = useState<{
     billCount: number;
+    itemsSold?: number;
     grossSales: number;
     totalTax: number;
     totalDiscount: number;
@@ -36,7 +37,7 @@ export const DailyClosingReportModal: React.FC<DailyClosingReportModalProps> = (
 
   // Use live PostgreSQL report when authenticated; fallback to demo figures offline
   const totalBills = liveReport ? liveReport.billCount : 38;
-  const totalItemsSold = liveReport ? liveReport.billCount : 84;
+  const totalItemsSold = liveReport ? (liveReport.itemsSold ?? liveReport.billCount) : 84;
   const grossSales = liveReport ? liveReport.grossSales : 114850;
   const discountsGiven = liveReport ? liveReport.totalDiscount : 6900;
   const returnsCount = liveReport ? 0 : 2;
