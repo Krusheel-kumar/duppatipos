@@ -68,7 +68,7 @@ describe('Single-Store Textile Retail POS', () => {
     render(<App />);
 
     // Brand title
-    expect(screen.getByText('KRUNNEX')).toBeInTheDocument();
+    expect(screen.getByText(/krunnex/i)).toBeInTheDocument();
 
     // Retail action buttons in header / sidebar
     expect(screen.getAllByText('Camera Scan')[0]).toBeInTheDocument();

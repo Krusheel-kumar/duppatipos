@@ -1052,7 +1052,8 @@ export function App() {
           </div>
 
           <div className="brand-text-block">
-            <div className="brand-main-title">KRUNNEX</div>
+            <div className="brand-main-title">krunnex</div>
+            <div className="brand-sub-title">POS</div>
           </div>
           <nav className="register-header-nav" aria-label="Register views">
             <button type="button" aria-current={activeNav === 'new-order' ? 'page' : undefined} onClick={() => {
@@ -1067,16 +1068,43 @@ export function App() {
         </div>
 
         <div className="pos-header-right-actions">
-          {authUser ? (
-            <span className="cashier-session">{authUser.name}</span>
-          ) : (
-            <button type="button" className="register-sign-in" onClick={() => setIsLoginModalOpen(true)}>Sign in</button>
-          )}
-          <button type="button" className="header-ref-new-order-btn" onClick={handleNewOrder} disabled={retailBusy} aria-keyshortcuts="F2">
-            <IconPlus size={16} />
+          <span className="header-online-pill" title="Backend & DB connection status">
+            <span className="header-online-dot" aria-hidden="true" />
+            <span>Online</span>
+          </span>
+          <button type="button" className="header-ref-new-order-btn" onClick={handleNewOrder} disabled={retailBusy} aria-keyshortcuts="F2" title="New Sale (F2)">
+            <IconPlus size={15} />
             <span>New sale</span>
-            <kbd>F2</kbd>
           </button>
+          {authUser ? (
+            <button
+              type="button"
+              className="header-user-chip"
+              onClick={() => setActiveNav(authUser.role === 'admin' ? 'admin' : 'new-order')}
+              title={authUser.role === 'admin' ? 'Open Store Admin' : authUser.name}
+            >
+              <span className="header-user-avatar">
+                {authUser.name
+                  .split(' ')
+                  .map((w) => w[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </span>
+              <span className="header-user-meta">
+                <strong className="cashier-session">{authUser.name}</strong>
+                <small>{authUser.role === 'admin' ? 'Admin' : 'Cashier'}</small>
+              </span>
+            </button>
+          ) : (
+            <button type="button" className="header-user-chip register-sign-in" onClick={() => setIsLoginModalOpen(true)}>
+              <span className="header-user-avatar">SA</span>
+              <span className="header-user-meta">
+                <strong>Sign in</strong>
+                <small>Cashier</small>
+              </span>
+            </button>
+          )}
         </div>
       </header>
 

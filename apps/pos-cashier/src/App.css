@@ -6220,68 +6220,164 @@ body, .pos-app-layout {
 
 .pos-app-layout .pos-ref-top-header {
   justify-content: space-between;
-  min-height: 66px;
+  min-height: 60px;
   height: auto;
-  padding: 10px clamp(12px, 2vw, 32px);
-  color: white;
-  background: #151e34;
-  border-bottom: 1px solid #27344f;
-  box-shadow: none;
+  padding: 8px clamp(12px, 2vw, 24px);
+  color: #0f172a;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 .pos-app-layout .header-hamburger-btn {
-  color: #e3e9f6;
-  background: #222e49;
-  border: 1px solid #34415d;
+  color: #475569;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
 }
 
-.pos-app-layout .brand-badge-box { background: #534eed; border: 0; box-shadow: none; }
-.pos-app-layout .brand-badge-letter,
-.pos-app-layout .brand-main-title { color: white; }
-.pos-app-layout .brand-main-title { letter-spacing: .09em; }
-.pos-app-layout .cashier-session { color: #dce4f5; }
+.pos-app-layout .header-hamburger-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.pos-app-layout .brand-badge-box {
+  background: #2563eb;
+  border: 0;
+  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  box-shadow: none;
+}
+.pos-app-layout .brand-badge-letter { color: #ffffff; font-weight: 800; font-size: 1.05rem; }
+.pos-app-layout .brand-text-block { display: flex; flex-direction: column; line-height: 1.1; }
+.pos-app-layout .brand-main-title {
+  color: #0f172a;
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.pos-app-layout .brand-sub-title {
+  color: #64748b;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pos-app-layout .cashier-session { color: #0f172a; font-size: 0.82rem; font-weight: 700; }
 
 .register-header-nav {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: clamp(6px, 2vw, 28px);
-  padding-left: clamp(6px, 2vw, 28px);
-  border-left: 1px solid #34415d;
+  margin-left: clamp(8px, 2vw, 20px);
+  padding-left: clamp(8px, 2vw, 20px);
+  border-left: 1px solid #e2e8f0;
 }
 
-.register-header-nav button,
-.pos-app-layout .register-sign-in {
-  min-height: 38px;
-  padding: 0 12px;
+.register-header-nav button {
+  min-height: 36px;
+  padding: 0 14px;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: #dce4f5;
+  color: #475569;
   background: transparent;
   font: inherit;
-  font-size: .875rem;
-  font-weight: 650;
+  font-size: 0.875rem;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.register-header-nav button[aria-current],
-.register-header-nav button:hover,
-.pos-app-layout .register-sign-in:hover { background: #293654; color: #fff; }
+.register-header-nav button[aria-current] {
+  background: #eff6ff;
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.register-header-nav button:hover:not([aria-current]) {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.header-online-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+  padding: 0 8px;
+}
+
+.header-online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #10b981;
+  display: inline-block;
+}
+
+.header-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.header-user-chip:hover {
+  background: #f8fafc;
+}
+
+.header-user-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.header-user-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.header-user-meta strong {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.header-user-meta small {
+  font-size: 0.7rem;
+  color: #64748b;
+  font-weight: 500;
+}
 
 .pos-app-layout .header-ref-new-order-btn,
 .register-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 42px;
+  gap: 6px;
+  min-height: 38px;
   padding: 0 14px;
   border: 1px solid transparent;
-  border-radius: 9px;
-  background: var(--register-accent);
+  border-radius: 8px;
+  background: #2563eb;
   color: white;
   font: inherit;
-  font-size: .875rem;
+  font-size: 0.85rem;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -6289,7 +6385,7 @@ body, .pos-app-layout {
 }
 
 .pos-app-layout .header-ref-new-order-btn:hover,
-.register-primary:hover:not(:disabled) { background: var(--register-accent-hover); }
+.register-primary:hover:not(:disabled) { background: #1d4ed8; }
 
 .register-primary:disabled,
 .register-quantity button:disabled {
