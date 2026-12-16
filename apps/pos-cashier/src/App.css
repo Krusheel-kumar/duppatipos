@@ -6241,6 +6241,14 @@ body, .pos-app-layout {
   color: #0f172a;
 }
 
+.pos-app-layout .header-brand-logo {
+  height: 36px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  margin-left: 2px;
+}
+
 .pos-app-layout .brand-badge-box {
   background: #2563eb;
   border: 0;

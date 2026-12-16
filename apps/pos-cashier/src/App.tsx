@@ -1047,14 +1047,11 @@ export function App() {
             </svg>
           </button>
 
-          <div className="brand-badge-box">
-            <span className="brand-badge-letter">K</span>
-          </div>
-
-          <div className="brand-text-block">
-            <div className="brand-main-title">krunnex</div>
-            <div className="brand-sub-title">POS</div>
-          </div>
+          <img
+            src="/krunnex-pos-logo.png"
+            alt="Krunnex POS"
+            className="header-brand-logo"
+          />
           <nav className="register-header-nav" aria-label="Register views">
             <button type="button" aria-current={activeNav === 'new-order' ? 'page' : undefined} onClick={() => {
               if (activeNav === 'admin') void loadCatalog();
