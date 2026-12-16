@@ -11,6 +11,7 @@ import { KitchenDisplay } from './components/KitchenDisplay';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { CameraBarcodeScannerModal } from './components/CameraBarcodeScannerModal';
 import { BarcodeLabelModal } from './components/BarcodeLabelModal';
+import { StockListView } from './components/StockListView';
 import { RetailInvoicesView } from './components/RetailInvoicesView';
 import { RetailCheckoutPanel } from './components/RetailCheckoutPanel';
 import { DigitalBillView } from './components/DigitalBillView';
@@ -1095,6 +1096,10 @@ export function App() {
               setActiveNav('running-orders');
               void loadAllOrders();
             }}>Invoices</button>
+            <button type="button" aria-current={activeNav === 'stock' ? 'page' : undefined} onClick={() => {
+              void loadCatalog();
+              setActiveNav('stock');
+            }}>Stock List</button>
           </nav>
         </div>
 
@@ -1269,6 +1274,21 @@ export function App() {
 
             <button
               type="button"
+              className={`sidebar-nav-btn ${activeNav === 'stock' ? 'active' : ''}`}
+              onClick={() => {
+                void loadCatalog();
+                setActiveNav('stock');
+                setIsSidebarOpen(false);
+              }}
+              aria-current={activeNav === 'stock' ? 'page' : undefined}
+              title="Full Stock List (Available & Sold)"
+            >
+              <span className="sidebar-nav-icon"><IconShoppingBag size={17} /></span>
+              <span className="sidebar-nav-label">Stock List</span>
+            </button>
+
+            <button
+              type="button"
               className={`sidebar-nav-btn ${activeNav === 'admin' ? 'active' : ''}`}
               onClick={() => {
                 setActiveNav('admin');
@@ -1323,6 +1343,10 @@ export function App() {
         {activeNav === 'admin' ? (
           <div className="pos-ref-center-content" style={{ padding: '20px', background: '#f8fafc', overflowY: 'auto' }}>
             <AdminLayout onBackToPos={() => { loadCatalog(); setActiveNav('new-order'); }} />
+          </div>
+        ) : activeNav === 'stock' ? (
+          <div className="pos-ref-center-content" style={{ background: '#f8fafc', overflowY: 'auto' }}>
+            <StockListView initialProducts={products} onBackToRegister={() => setActiveNav('new-order')} />
           </div>
         ) : activeNav === 'running-orders' ? (
           <div className="pos-ref-center-content running-orders-body">

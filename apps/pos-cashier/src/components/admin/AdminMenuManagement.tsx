@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { ProductCategory, Product, AddOn, CategoryRequest, ProductRequest, AddOnRequest } from '../../types/pos';
 import { BarcodeLabelModal } from '../BarcodeLabelModal';
+import { StockListView } from '../StockListView';
 import { posApiClient } from '../../api/posApiClient';
 
 interface AdminMenuManagementProps {
@@ -34,7 +35,7 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
   onCreateAddOn,
   onBackToPos,
 }) => {
-  const [activeTab, setActiveTab] = useState<'products' | 'categories' | 'addons'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'stock' | 'categories' | 'addons'>('products');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [lastCreatedProduct, setLastCreatedProduct] = useState<Product | null>(null);
@@ -287,6 +288,13 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
         </button>
         <button
           type="button"
+          className={`tab-btn ${activeTab === 'stock' ? 'active' : ''}`}
+          onClick={() => setActiveTab('stock')}
+        >
+          📦 Full Stock List
+        </button>
+        <button
+          type="button"
           className={`tab-btn ${activeTab === 'categories' ? 'active' : ''}`}
           onClick={() => setActiveTab('categories')}
         >
@@ -448,6 +456,11 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
             </button>
           </div>
         </div>
+      )}
+
+      {/* FULL STOCK LIST TAB */}
+      {activeTab === 'stock' && (
+        <StockListView initialProducts={products} />
       )}
 
       {/* PRODUCTS TAB */}
