@@ -96,7 +96,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onBackToPos, initialTa
       const mappedOrders: Order[] = retailInvoices.map((inv) => ({
         id: inv.id,
         orderNumber: inv.invoiceNumber,
-        orderType: 'TAKEAWAY',
+        orderType: 'COUNTER',
         status: inv.status === 'VOID' ? 'CANCELLED' : 'COMPLETED',
         subtotal: Number(inv.totalAmount || 0),
         discountAmount: 0,

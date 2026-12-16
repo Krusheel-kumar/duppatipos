@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { Order } from '../../types/pos';
+import { posApiClient } from '../../api/posApiClient';
 
 interface AdminOrdersViewProps {
   orders: Order[];
@@ -13,38 +14,64 @@ export const AdminOrdersView: React.FC<AdminOrdersViewProps> = ({
   onRefresh,
 }) => {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  const handleViewItems = async (order: Order) => {
+    setSelectedOrder(order);
+    if ((!order.items || order.items.length === 0) && posApiClient.getToken()) {
+      setLoadingDetail(true);
+      try {
+        const detail = await posApiClient.getRetailInvoice(order.orderNumber);
+        setSelectedOrder({
+          ...order,
+          subtotal: detail.invoice.subtotal,
+          taxAmount: detail.invoice.taxAmount,
+          totalAmount: detail.invoice.totalAmount,
+          items: detail.invoice.items.map((it) => ({
+            id: it.id,
+            productNameSnapshot: it.itemName,
+            variantNameSnapshot: it.variantName,
+            quantity: it.quantity,
+            unitPriceSnapshot: it.unitPrice,
+            lineTotalSnapshot: it.lineTotal,
+          })),
+        });
+      } catch {
+        // keep summary
+      } finally {
+        setLoadingDetail(false);
+      }
+    }
+  };
 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '1.25rem', color: '#0f172a' }}>Order Management</h2>
+          <h2 style={{ margin: 0, fontSize: '1.25rem', color: '#0f172a' }}>Retail Sales &amp; Invoices</h2>
           <p style={{ margin: '0.25rem 0 0 0', color: '#64748b', fontSize: '0.875rem' }}>
-            Historical and active orders placed through the POS cashier.
+            Completed textile retail bills and item-level snapshots.
           </p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={onRefresh}>
-          Refresh Orders
+          Refresh Sales
         </button>
       </div>
 
       <div className="admin-card">
         {isLoading ? (
-          <div className="loading-spinner">Loading orders...</div>
+          <div className="loading-spinner">Loading sales...</div>
         ) : orders.length === 0 ? (
-          <div className="empty-state">No orders found for this outlet.</div>
+          <div className="empty-state">No sales recorded yet.</div>
         ) : (
           <div className="admin-table-container">
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Order #</th>
-                  <th>Type</th>
+                  <th>Invoice #</th>
+                  <th>Sale Type</th>
                   <th>Status</th>
-                  <th>Subtotal</th>
-                  <th>Tax</th>
                   <th>Total</th>
-                  <th>Items Count</th>
                   <th>Created At</th>
                   <th>Details</th>
                 </tr>
@@ -53,22 +80,19 @@ export const AdminOrdersView: React.FC<AdminOrdersViewProps> = ({
                 {orders.map((order) => (
                   <tr key={order.id}>
                     <td><strong>{order.orderNumber}</strong></td>
-                    <td>{order.orderType}</td>
+                    <td>{order.orderType === 'COUNTER' || order.orderType === 'TAKEAWAY' ? 'Retail Sale' : order.orderType}</td>
                     <td>
                       <span className={`badge ${order.status === 'COMPLETED' ? 'badge-success' : order.status === 'CANCELLED' ? 'badge-danger' : 'badge-info'}`}>
                         {order.status}
                       </span>
                     </td>
-                    <td>₹{order.subtotal.toFixed(2)}</td>
-                    <td>₹{order.taxAmount.toFixed(2)}</td>
                     <td><strong>₹{order.totalAmount.toFixed(2)}</strong></td>
-                    <td>{order.items?.length ?? 0} item(s)</td>
                     <td>{new Date(order.createdAt).toLocaleString()}</td>
                     <td>
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        onClick={() => setSelectedOrder(order)}
+                        onClick={() => void handleViewItems(order)}
                       >
                         View Items
                       </button>
@@ -86,7 +110,7 @@ export const AdminOrdersView: React.FC<AdminOrdersViewProps> = ({
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
           <div style={{ background: 'white', padding: '1.5rem', borderRadius: '8px', width: '550px', maxWidth: '95%', maxHeight: '85vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ margin: 0 }}>Order {selectedOrder.orderNumber}</h3>
+              <h3 style={{ margin: 0 }}>Invoice {selectedOrder.orderNumber}</h3>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -97,17 +121,20 @@ export const AdminOrdersView: React.FC<AdminOrdersViewProps> = ({
             </div>
 
             <div style={{ marginBottom: '1rem', fontSize: '0.875rem', color: '#475569' }}>
-              <div><strong>Type:</strong> {selectedOrder.orderType}</div>
+              <div><strong>Type:</strong> Retail Sale</div>
               <div><strong>Status:</strong> {selectedOrder.status}</div>
+              <div><strong>Subtotal:</strong> ₹{selectedOrder.subtotal.toFixed(2)} • <strong>GST:</strong> ₹{selectedOrder.taxAmount.toFixed(2)} • <strong>Total:</strong> ₹{selectedOrder.totalAmount.toFixed(2)}</div>
               {selectedOrder.customerNotes && (
                 <div style={{ marginTop: '0.25rem' }}>
-                  <strong>Notes:</strong> {selectedOrder.customerNotes}
+                  <strong>Customer:</strong> {selectedOrder.customerNotes}
                 </div>
               )}
             </div>
 
-            <h4 style={{ margin: '1rem 0 0.5rem 0', fontSize: '1rem' }}>Item Snapshots</h4>
-            {(!selectedOrder.items || selectedOrder.items.length === 0) ? (
+            <h4 style={{ margin: '1rem 0 0.5rem 0', fontSize: '1rem' }}>Sold Items</h4>
+            {loadingDetail ? (
+              <div style={{ color: '#64748b' }}>Loading invoice items...</div>
+            ) : (!selectedOrder.items || selectedOrder.items.length === 0) ? (
               <div style={{ color: '#94a3b8', fontStyle: 'italic' }}>No item details available.</div>
             ) : (
               <table className="admin-table">
