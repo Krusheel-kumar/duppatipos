@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { barcodeUnits, categories, invoices, products, productVariants, stores } from '../db/schema.js';
@@ -522,7 +522,7 @@ export async function catalogRoutes(app: FastifyInstance) {
     const [unit] = await db
       .select()
       .from(barcodeUnits)
-      .where(and(eq(barcodeUnits.storeId, storeId), eq(barcodeUnits.barcode, cleanCode)))
+      .where(and(eq(barcodeUnits.storeId, storeId), sql`LOWER(${barcodeUnits.barcode}) = ${cleanCode.toLowerCase()}`))
       .limit(1);
 
     if (!unit) {

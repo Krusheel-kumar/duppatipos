@@ -158,7 +158,26 @@ export async function invoiceRoutes(app: FastifyInstance) {
             throw new Error(`VARIANT_INVALID:${reqItem.variantId}`);
           }
 
-          const unit = reqItem.barcodeUnitId ? lockedUnitsMap.get(reqItem.barcodeUnitId) : undefined;
+          let unit = reqItem.barcodeUnitId ? lockedUnitsMap.get(reqItem.barcodeUnitId) : undefined;
+          // If added via catalog pill without scanning a specific sticker, auto-claim next AVAILABLE unit(s) (FIFO)
+          if (!unit && variant && prod.trackingMode === 'SERIALIZED') {
+            const fifoUnits = await tx
+              .select()
+              .from(barcodeUnits)
+              .where(
+                and(
+                  eq(barcodeUnits.storeId, storeId),
+                  eq(barcodeUnits.variantId, variant.id),
+                  eq(barcodeUnits.status, 'AVAILABLE')
+                )
+              )
+              .limit(reqItem.quantity)
+              .for('update');
+            for (const fu of fifoUnits) {
+              lockedUnitsMap.set(fu.id, fu);
+            }
+            unit = fifoUnits[0];
+          }
           const unitPrice = variant ? Number(variant.price) : Number(prod.basePrice);
           const taxRate = Number(prod.taxRate);
           const lineSub = round2(unitPrice * reqItem.quantity);

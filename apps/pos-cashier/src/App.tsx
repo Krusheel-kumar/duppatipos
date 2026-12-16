@@ -21,7 +21,7 @@ import { MobileScannerPairModal } from './components/MobileScannerPairModal';
 import { LoginModal } from './components/LoginModal';
 import { HoldBillsModal, type HeldBillEntry } from './components/HoldBillsModal';
 import { subscribeToScannedBarcodes } from './utils/scannerSyncBus';
-import { posApiClient } from './api/posApiClient';
+import { posApiClient, BarcodeScanError } from './api/posApiClient';
 import { getStoredTables, saveTables, type RestaurantTable } from './utils/tableStorage';
 import {
   IconOrders,
@@ -297,44 +297,78 @@ export function App() {
     if (posApiClient.getToken()) {
       try {
         const scanRes = await posApiClient.scanBarcode(code);
-        const matchedProd = products.find((p) => p.id === scanRes.product.id);
-        const matchedVar = matchedProd?.variants.find((v) => v.id === scanRes.variant.id);
-        if (matchedProd) {
-          setApiError(null);
-          setLastScan({ productId: matchedProd.id, variantId: matchedVar?.id });
-          setCartItems((prev) => {
-            if (prev.some((it) => it.barcodeUnitId === scanRes.barcodeUnitId)) {
-              setApiError(`Barcode "${scanRes.barcode}" is already in the current cart.`);
-              return prev;
-            }
-            const unitPrice = scanRes.variant.price ?? matchedProd.basePrice;
-            const mrp = scanRes.variant.mrp ?? matchedProd.mrp;
-            return [
-              ...prev,
-              {
-                id: `cart-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-                product: matchedProd,
-                selectedVariant: matchedVar,
-                selectedAddOns: [],
-                quantity: 1,
-                itemNotes: `Tag: ${scanRes.barcode}`,
-                unitPrice,
-                mrp,
-                lineTotal: unitPrice,
-                barcodeUnitId: scanRes.barcodeUnitId,
-                scannedBarcode: scanRes.barcode,
-              },
-            ];
-          });
+        const existingProd = products.find((p) => p.id === scanRes.product.id);
+        const matchedProd: Product = existingProd || {
+          id: scanRes.product.id,
+          name: scanRes.product.name,
+          brand: scanRes.product.brand,
+          fabric: scanRes.product.fabric,
+          hsnCode: scanRes.product.hsnCode,
+          taxRate: {
+            id: `gst-${scanRes.product.taxRate}`,
+            name: `GST ${scanRes.product.taxRate}%`,
+            ratePercent: scanRes.product.taxRate,
+            isInclusive: false,
+          },
+          mrp: scanRes.product.mrp,
+          basePrice: scanRes.product.basePrice,
+          isActive: true,
+          addOns: [],
+          variants: [
+            {
+              id: scanRes.variant.id,
+              name: scanRes.variant.name,
+              sizeLabel: scanRes.variant.sizeLabel,
+              price: scanRes.variant.price,
+              mrp: scanRes.variant.mrp,
+              currentStock: scanRes.variant.currentStock,
+              isActive: true,
+            },
+          ],
+        };
+        const matchedVar = matchedProd.variants.find((v) => v.id === scanRes.variant.id) ?? matchedProd.variants[0];
+        setApiError(null);
+        setLastScan({ productId: matchedProd.id, variantId: matchedVar?.id });
+        setCartItems((prev) => {
+          if (prev.some((it) => it.barcodeUnitId === scanRes.barcodeUnitId)) {
+            setApiError(`Barcode "${scanRes.barcode}" is already in the current cart.`);
+            return prev;
+          }
+          const unitPrice = scanRes.variant.price ?? matchedProd.basePrice;
+          const mrp = scanRes.variant.mrp ?? matchedProd.mrp;
+          return [
+            ...prev,
+            {
+              id: `cart-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+              product: matchedProd,
+              selectedVariant: matchedVar,
+              selectedAddOns: [],
+              quantity: 1,
+              itemNotes: `Tag: ${scanRes.barcode}`,
+              unitPrice,
+              mrp,
+              lineTotal: unitPrice,
+              barcodeUnitId: scanRes.barcodeUnitId,
+              scannedBarcode: scanRes.barcode,
+            },
+          ];
+        });
+        return;
+      } catch (err) {
+        if (err instanceof BarcodeScanError && err.status === 409) {
+          setApiError(err.message);
           return;
         }
-      } catch (err) {
         const msg = err instanceof Error ? err.message : '';
-        if (msg.toLowerCase().includes('already used') || msg.toLowerCase().includes('unavailable')) {
+        if (
+          msg.toLowerCase().includes('already used') ||
+          msg.toLowerCase().includes('sold') ||
+          msg.toLowerCase().includes('unavailable')
+        ) {
           setApiError(msg);
           return;
         }
-        // Otherwise fall back to local catalog barcode/SKU lookup
+        // Otherwise fall back to local catalog search (e.g. searching by SKU or product name)
       }
     }
 
@@ -1515,6 +1549,7 @@ export function App() {
               setApiError(null);
               setOrderSuccessMessage(null);
               void loadAllOrders();
+              void loadCatalog();
             }}
             onNextSale={handleNewOrder}
           />

@@ -32,6 +32,17 @@ export class RetailInvoiceSaveError extends Error {
   }
 }
 
+export class BarcodeScanError extends Error {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export interface RetailInvoiceSummary {
   id: string;
   invoiceNumber: string;
@@ -1085,7 +1096,7 @@ export class PosApiClient {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.error || `Barcode scan failed (${res.status})`);
+      throw new BarcodeScanError(data.error || `Barcode scan failed (${res.status})`, res.status, data.code);
     }
     return data;
   }
