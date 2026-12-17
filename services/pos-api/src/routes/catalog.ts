@@ -327,89 +327,135 @@ export async function catalogRoutes(app: FastifyInstance) {
     }
     const storeId = request.authUser!.storeId;
     const d = parsed.data;
-    const masterBarcode = d.barcode.trim() || generateUniqueBarcode('DUP');
 
-    const created = await db.transaction(async (tx) => {
-      const [prod] = await tx
-        .insert(products)
-        .values({
-          storeId,
-          categoryId: d.categoryId ?? null,
-          subcategoryId: d.subcategoryId ?? null,
-          name: d.name,
-          description: d.description,
-          sku: d.sku || masterBarcode,
-          barcode: masterBarcode,
-          fabric: d.fabric,
-          hsnCode: d.hsnCode,
-          brand: d.brand,
-          mrp: d.mrp.toFixed(2),
-          basePrice: d.basePrice.toFixed(2),
-          taxRate: d.taxRate.toFixed(2),
-          trackingMode: d.trackingMode,
-          imageUrl: d.imageUrl,
-        })
-        .returning();
+    try {
+      const created = await db.transaction(async (tx) => {
+        const existingRows = await tx
+          .select({ barcode: barcodeUnits.barcode })
+          .from(barcodeUnits)
+          .where(eq(barcodeUnits.storeId, storeId));
+        const usedCodes = new Set(existingRows.map((r) => r.barcode.toUpperCase()));
 
-      const variantsInput =
-        d.variants.length > 0
-          ? d.variants
-          : [
-              {
-                name: 'Standard',
-                sizeLabel: '',
-                sku: prod.sku || masterBarcode,
-                barcode: masterBarcode,
-                color: '',
-                threadCount: '',
-                dimensions: '',
-                mrp: d.mrp,
-                price: d.basePrice,
-                currentStock: 1,
-              },
-            ];
+        const nextUnusedKrnCode = (): string => {
+          for (let attempt = 0; attempt < 900; attempt++) {
+            const code = `KRN-BS-${Math.floor(100 + Math.random() * 900)}`;
+            if (!usedCodes.has(code)) {
+              usedCodes.add(code);
+              return code;
+            }
+          }
+          for (let attempt = 0; attempt < 900; attempt++) {
+            const code = `KRN-BS-${Math.floor(1000 + Math.random() * 9000)}`;
+            if (!usedCodes.has(code)) {
+              usedCodes.add(code);
+              return code;
+            }
+          }
+          const fallback = generateUniqueBarcode('KRN');
+          usedCodes.add(fallback.toUpperCase());
+          return fallback;
+        };
 
-      const insertedVariants = [];
-      const generatedBarcodes = [];
+        const requestedMaster = d.barcode.trim();
+        if (requestedMaster && usedCodes.has(requestedMaster.toUpperCase())) {
+          throw new Error(`BARCODE_EXISTS:${requestedMaster}`);
+        }
+        const masterBarcode = requestedMaster || nextUnusedKrnCode();
+        usedCodes.add(masterBarcode.toUpperCase());
 
-      for (let idx = 0; idx < variantsInput.length; idx++) {
-        const v = variantsInput[idx];
-        const varBarcode = v.barcode?.trim() || (idx === 0 ? masterBarcode : generateUniqueBarcode('DUP'));
-        const [insertedVar] = await tx
-          .insert(productVariants)
+        const [prod] = await tx
+          .insert(products)
           .values({
-            productId: prod.id,
-            name: v.name,
-            sizeLabel: v.sizeLabel,
-            sku: v.sku || varBarcode,
-            barcode: varBarcode,
-            color: v.color,
-            threadCount: v.threadCount,
-            dimensions: v.dimensions,
-            mrp: v.mrp.toFixed(2),
-            price: v.price.toFixed(2),
-            currentStock: v.currentStock,
-            displayOrder: idx + 1,
+            storeId,
+            categoryId: d.categoryId ?? null,
+            subcategoryId: d.subcategoryId ?? null,
+            name: d.name,
+            description: d.description,
+            sku: d.sku || masterBarcode,
+            barcode: masterBarcode,
+            fabric: d.fabric,
+            hsnCode: d.hsnCode,
+            brand: d.brand,
+            mrp: d.mrp.toFixed(2),
+            basePrice: d.basePrice.toFixed(2),
+            taxRate: d.taxRate.toFixed(2),
+            trackingMode: d.trackingMode,
+            imageUrl: d.imageUrl,
           })
           .returning();
-        insertedVariants.push(insertedVar);
 
-        const unitsCount = Math.max(1, v.currentStock);
-        const unitValues = Array.from({ length: unitsCount }, (_, uIdx) => ({
-          storeId,
-          productId: prod.id,
-          variantId: insertedVar.id,
-          barcode: uIdx === 0 ? varBarcode : generateUniqueBarcode('DUP'),
-          status: 'AVAILABLE' as const,
-        }));
-        const insertedUnits = await tx.insert(barcodeUnits).values(unitValues).returning();
-        generatedBarcodes.push(...insertedUnits);
+        const variantsInput =
+          d.variants.length > 0
+            ? d.variants
+            : [
+                {
+                  name: 'Standard',
+                  sizeLabel: '',
+                  sku: prod.sku || masterBarcode,
+                  barcode: masterBarcode,
+                  color: '',
+                  threadCount: '',
+                  dimensions: '',
+                  mrp: d.mrp,
+                  price: d.basePrice,
+                  currentStock: 1,
+                },
+              ];
+
+        const insertedVariants = [];
+        const generatedBarcodes = [];
+
+        for (let idx = 0; idx < variantsInput.length; idx++) {
+          const v = variantsInput[idx];
+          const requestedVarCode = v.barcode?.trim();
+          if (requestedVarCode && idx > 0 && usedCodes.has(requestedVarCode.toUpperCase())) {
+            throw new Error(`BARCODE_EXISTS:${requestedVarCode}`);
+          }
+          const varBarcode = requestedVarCode || (idx === 0 ? masterBarcode : nextUnusedKrnCode());
+          usedCodes.add(varBarcode.toUpperCase());
+
+          const [insertedVar] = await tx
+            .insert(productVariants)
+            .values({
+              productId: prod.id,
+              name: v.name,
+              sizeLabel: v.sizeLabel,
+              sku: v.sku || varBarcode,
+              barcode: varBarcode,
+              color: v.color,
+              threadCount: v.threadCount,
+              dimensions: v.dimensions,
+              mrp: v.mrp.toFixed(2),
+              price: v.price.toFixed(2),
+              currentStock: v.currentStock,
+              displayOrder: idx + 1,
+            })
+            .returning();
+          insertedVariants.push(insertedVar);
+
+          const unitsCount = Math.max(1, v.currentStock);
+          const unitValues = Array.from({ length: unitsCount }, (_, uIdx) => ({
+            storeId,
+            productId: prod.id,
+            variantId: insertedVar.id,
+            barcode: uIdx === 0 ? varBarcode : nextUnusedKrnCode(),
+            status: 'AVAILABLE' as const,
+          }));
+          const insertedUnits = await tx.insert(barcodeUnits).values(unitValues).returning();
+          generatedBarcodes.push(...insertedUnits);
+        }
+
+        return { product: prod, variants: insertedVariants, barcodeUnits: generatedBarcodes };
+      });
+
+      return reply.status(201).send(created);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.startsWith('BARCODE_EXISTS:')) {
+        return reply.status(409).send({ error: `Barcode "${msg.replace('BARCODE_EXISTS:', '')}" already exists` });
       }
-
-      return { product: prod, variants: insertedVariants, barcodeUnits: generatedBarcodes };
-    });
-
-    return reply.status(201).send(created);
+      throw err;
+    }
   });
 
   app.patch('/api/v1/products/:id', { preHandler: [requireAuth, requireAdmin] }, async (request, reply) => {

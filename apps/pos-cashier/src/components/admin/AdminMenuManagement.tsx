@@ -211,36 +211,17 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
         const prefixClean = bulkPrefix.trim() || 'ITEM';
         let createdCount = 0;
 
-        const usedCodes = new Set(
-          products.flatMap((p) => [
-            p.barcode,
-            p.sku,
-            ...(p.variants || []).flatMap((v) => [v.barcode, v.sku, ...(v.barcodeUnits || []).map((u) => u.barcode)]),
-          ]).filter((c): c is string => Boolean(c)).map((c) => c.toUpperCase())
-        );
-        const nextKrnCode = () => {
-          for (let i = 0; i < 1500; i++) {
-            const code = `KRN-BS-${Math.floor(100 + Math.random() * 900)}`;
-            if (!usedCodes.has(code)) {
-              usedCodes.add(code);
-              return code;
-            }
-          }
-          return `KRN-BS-${Date.now().toString().slice(-4)}`;
-        };
-
         for (let n = startNum; n <= endNum; n++) {
           const code = `${prefixClean}${n}`;
           const itemName = `${prodName.trim()} ${code}`;
-          const itemBarcode = nextKrnCode();
           setBulkProgress(`Creating ${createdCount + 1} / ${total}: ${itemName}...`);
           await onCreateProduct({
             categoryId: activeCatId,
             subcategoryId: prodSubcategoryId || null,
             name: itemName,
             description: prodDesc,
-            sku: itemBarcode,
-            barcode: itemBarcode,
+            sku: '',
+            barcode: '',
             fabric: prodFabric,
             hsnCode: prodHsn,
             mrp: parseFloat(prodMrp) || 0,
@@ -251,8 +232,8 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                   {
                     name: `${prodVariantName} - ${code}`,
                     sizeLabel: prodVariantName,
-                    sku: itemBarcode,
-                    barcode: itemBarcode,
+                    sku: '',
+                    barcode: '',
                     color: code,
                     mrp: parseFloat(prodMrp) || 0,
                     price: parseFloat(prodVariantPrice) || parseFloat(prodPrice) || 0,
