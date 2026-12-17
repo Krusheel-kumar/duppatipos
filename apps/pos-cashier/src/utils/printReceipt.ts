@@ -334,21 +334,21 @@ export async function printCustomerBill(
       if (item.taxRate !== undefined) subParts.push(`GST:${item.taxRate}%`);
       return `
       <tr>
-        <td colspan="4" style="padding: 5px 0 2px 0; font-weight: 800; font-size: 13.5px; color: #000;">
+        <td colspan="4" style="padding: 6px 0 2px 0; font-weight: 900; font-size: 15px; color: #000000;">
           ${item.name}
         </td>
       </tr>
-      <tr style="border-bottom: 1.5px dotted #000;">
-        <td style="padding: 0 0 5px 0; font-size: 12px; font-weight: 700; color: #000;">
+      <tr style="border-bottom: 1.5px dotted #000000;">
+        <td style="padding: 0 0 6px 0; font-size: 12.5px; font-weight: 700; color: #000000;">
           ${subParts.join(' · ') || '—'}
         </td>
-        <td style="text-align: center; padding: 0 4px 5px 4px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: #000;">
+        <td style="text-align: center; padding: 0 4px 6px 4px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; color: #000000;">
           ${item.quantity}
         </td>
-        <td style="text-align: right; padding: 0 4px 5px 4px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: #000;">
+        <td style="text-align: right; padding: 0 4px 6px 4px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; color: #000000;">
           ${rate.toFixed(2)}
         </td>
-        <td style="text-align: right; padding: 0 0 5px 4px; font-weight: 800; font-size: 13.5px; font-variant-numeric: tabular-nums; color: #000;">
+        <td style="text-align: right; padding: 0 0 6px 4px; font-weight: 900; font-size: 15px; font-variant-numeric: tabular-nums; color: #000000;">
           ${item.lineTotal.toFixed(2)}
         </td>
       </tr>
@@ -432,7 +432,7 @@ export async function printCustomerBill(
   const fontFamily =
     tpl.fontStyle === 'THERMAL_MONO'
       ? '"Cascadia Mono", Consolas, "Courier New", monospace'
-      : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+      : 'Arial, Helvetica, "Segoe UI", Roboto, sans-serif';
 
   const billHtml = `
     <!DOCTYPE html>
@@ -449,50 +449,51 @@ export async function printCustomerBill(
             padding: 3mm 2mm 6mm 2mm;
             width: ${bodyW};
             font-family: ${fontFamily};
-            font-size: 13.5px;
-            font-weight: 700;
+            font-size: 14px;
+            font-weight: 800;
             color: #000000;
-            line-height: 1.38;
+            line-height: 1.4;
             font-variant-numeric: tabular-nums;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
+            -webkit-font-smoothing: none;
           }
           .center { text-align: center; }
-          .bold { font-weight: 800; }
+          .bold { font-weight: 900; }
           .outlet-name {
-            font-size: 19px;
-            font-weight: 800;
+            font-size: 22px;
+            font-weight: 900;
             letter-spacing: 0.04em;
             color: #000000;
             text-transform: uppercase;
             margin-bottom: 3px;
-            line-height: 1.2;
+            line-height: 1.15;
           }
-          .outlet-sub { font-size: 12.5px; font-weight: 700; color: #000000; margin-bottom: 2px; }
+          .outlet-sub { font-size: 13px; font-weight: 800; color: #000000; margin-bottom: 2px; }
           .bill-title {
-            font-size: 14px;
-            font-weight: 800;
+            font-size: 15px;
+            font-weight: 900;
             color: #000000;
-            border-top: 1.5px dashed #000000;
-            border-bottom: 1.5px dashed #000000;
+            border-top: 2px dashed #000000;
+            border-bottom: 2px dashed #000000;
             padding: 5px 0;
             margin: 7px 0;
             letter-spacing: 0.06em;
           }
-          .divider { border-top: 1.5px dashed #000000; margin: 7px 0; }
+          .divider { border-top: 2px dashed #000000; margin: 7px 0; }
           table { width: 100%; border-collapse: collapse; color: #000000; }
-          .totals-table td { padding: 3px 0; font-size: 13.5px; font-weight: 700; color: #000000; }
+          .totals-table td { padding: 3px 0; font-size: 14px; font-weight: 800; color: #000000; }
           .grand-total {
-            font-size: 16.5px;
-            font-weight: 800;
+            font-size: 18px;
+            font-weight: 900;
             color: #000000;
-            border-top: 1.5px dashed #000000;
-            border-bottom: 1.5px dashed #000000;
+            border-top: 2px dashed #000000;
+            border-bottom: 2px dashed #000000;
           }
           .footer-msg {
             text-align: center;
-            font-size: 12px;
-            font-weight: 700;
+            font-size: 13px;
+            font-weight: 800;
             color: #000000;
             margin-top: 8px;
             line-height: 1.4;
