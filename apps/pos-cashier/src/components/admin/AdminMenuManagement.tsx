@@ -76,6 +76,13 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
   const [prodVariantColor, setProdVariantColor] = useState('Sage Olive');
   const [prodVariantPrice, setProdVariantPrice] = useState('2699');
 
+  // Bulk Series Add States (e.g. DQ1..DQ18)
+  const [bulkMode, setBulkMode] = useState(false);
+  const [bulkPrefix, setBulkPrefix] = useState('DQ');
+  const [bulkStart, setBulkStart] = useState('1');
+  const [bulkEnd, setBulkEnd] = useState('18');
+  const [bulkProgress, setBulkProgress] = useState<string | null>(null);
+
   // New Add-On State
   const [showAddOnModal, setShowAddOnModal] = useState(false);
   const [addOnName, setAddOnName] = useState('');
@@ -195,8 +202,62 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
         return;
       }
 
-      const generatedBarcode = prodBarcode.trim() || `DUP-PROD-${Math.floor(100 + Math.random() * 900)}`;
       const openingStock = Math.max(1, parseInt(prodStock, 10) || 1);
+
+      if (bulkMode) {
+        const startNum = Math.max(1, parseInt(bulkStart, 10) || 1);
+        const endNum = Math.max(startNum, Math.min(startNum + 99, parseInt(bulkEnd, 10) || startNum));
+        const total = endNum - startNum + 1;
+        const prefixClean = bulkPrefix.trim() || 'ITEM';
+        let createdCount = 0;
+
+        for (let n = startNum; n <= endNum; n++) {
+          const code = `${prefixClean}${n}`;
+          const itemName = `${prodName.trim()} ${code}`;
+          setBulkProgress(`Creating ${createdCount + 1} / ${total}: ${itemName}...`);
+          await onCreateProduct({
+            categoryId: activeCatId,
+            subcategoryId: prodSubcategoryId || null,
+            name: itemName,
+            description: prodDesc,
+            sku: '',
+            barcode: '',
+            fabric: prodFabric,
+            hsnCode: prodHsn,
+            mrp: parseFloat(prodMrp) || 0,
+            basePrice: parseFloat(prodPrice) || 0,
+            taxRate: parseFloat(prodTaxRate) || 5,
+            variants: prodVariantName
+              ? [
+                  {
+                    name: `${prodVariantName} - ${code}`,
+                    sizeLabel: prodVariantName,
+                    sku: '',
+                    barcode: '',
+                    color: code,
+                    mrp: parseFloat(prodMrp) || 0,
+                    price: parseFloat(prodVariantPrice) || parseFloat(prodPrice) || 0,
+                    currentStock: openingStock,
+                    isActive: true,
+                    displayOrder: 1,
+                  },
+                ]
+              : undefined,
+            isActive: true,
+          });
+          createdCount += 1;
+        }
+        setBulkProgress(null);
+        setBulkMode(false);
+        setProdName('');
+        setProdDesc('');
+        setProdBarcode('');
+        setShowProductModal(false);
+        setSuccessMsg(`✓ Bulk created ${createdCount} products (${prodName.trim()} ${prefixClean}${startNum} – ${prefixClean}${endNum}) with unique barcodes!`);
+        return;
+      }
+
+      const generatedBarcode = prodBarcode.trim() || `DUP-PROD-${Math.floor(100 + Math.random() * 900)}`;
 
       const variants = prodVariantName ? [
         {
@@ -956,18 +1017,30 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
       {/* CREATE PRODUCT MODAL (TEXTILE & BARCODE SPECIALIZED) */}
       {showProductModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100 }}>
-          <div style={{ background: 'white', padding: '1.75rem', borderRadius: '16px', width: '560px', maxWidth: '92%', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+          <div style={{ background: 'white', padding: '1.5rem', borderRadius: '16px', width: '680px', maxWidth: '95vw', maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', gap: '10px', flexWrap: 'wrap' }}>
               <h3 style={{ margin: 0, color: '#0f172a' }}>
                 {editingProduct ? `Edit Product: ${editingProduct.name}` : 'Add Textile / Apparel Product'}
               </h3>
-              <button
-                type="button"
-                onClick={() => { setShowProductModal(false); setEditingProduct(null); }}
-                style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer' }}
-              >
-                ✕
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                {!editingProduct && (
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', fontWeight: 700, color: '#047857', background: '#ecfdf5', padding: '4px 10px', borderRadius: '999px', border: '1px solid #a7f3d0', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={bulkMode}
+                      onChange={(e) => setBulkMode(e.target.checked)}
+                    />
+                    ⚡ Bulk Add Series
+                  </label>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setShowProductModal(false); setEditingProduct(null); setBulkMode(false); setBulkProgress(null); }}
+                  style={{ background: 'none', border: 'none', fontSize: '1.2rem', cursor: 'pointer' }}
+                >
+                  ✕
+                </button>
+              </div>
             </div>
             {errorMsg && (
               <div style={{ background: '#fef2f2', color: '#b91c1c', padding: '8px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '12px' }}>
@@ -1065,16 +1138,38 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
               </div>
 
               <div className="form-group">
-                <label className="form-label">Product Name</label>
+                <label className="form-label">{bulkMode ? 'Base Product Name (Prefix + # added automatically)' : 'Product Name'}</label>
                 <input
                   type="text"
                   className="form-input"
                   required
                   value={prodName}
                   onChange={(e) => setProdName(e.target.value)}
-                  placeholder="e.g. Pure Linen Sateen Bedsheet (King)"
+                  placeholder={bulkMode ? 'e.g. Double Quilts' : 'e.g. Pure Linen Sateen Bedsheet (King)'}
                 />
               </div>
+
+              {bulkMode && !editingProduct && (
+                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '0.75rem' }}>Code Prefix</label>
+                      <input type="text" className="form-input" value={bulkPrefix} onChange={(e) => setBulkPrefix(e.target.value)} placeholder="DQ" />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '0.75rem' }}>From #</label>
+                      <input type="number" min="1" className="form-input" value={bulkStart} onChange={(e) => setBulkStart(e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '0.75rem' }}>To #</label>
+                      <input type="number" min="1" className="form-input" value={bulkEnd} onChange={(e) => setBulkEnd(e.target.value)} />
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: '#166534', fontWeight: 600, marginTop: '6px' }}>
+                    Preview: {prodName || 'Product'} {bulkPrefix || 'ITEM'}{bulkStart || 1} → {prodName || 'Product'} {bulkPrefix || 'ITEM'}{bulkEnd || 1} (auto-generates unique barcodes for each)
+                  </div>
+                </div>
+              )}
 
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.75rem' }}>
                 <div className="form-group">
@@ -1102,7 +1197,7 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.75rem' }}>
                 <div className="form-group">
                   <label className="form-label">MRP (₹)</label>
                   <input
@@ -1151,32 +1246,34 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                 </div>
               </div>
 
-              <div className="form-group">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label className="form-label">Barcode / SKU</label>
-                  <button
-                    type="button"
-                    onClick={handleAutoGenerateBarcode}
-                    style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    ⚡ Auto-Generate
-                  </button>
+              {!bulkMode && (
+                <div className="form-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label className="form-label">Barcode / SKU</label>
+                    <button
+                      type="button"
+                      onClick={handleAutoGenerateBarcode}
+                      style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      ⚡ Auto-Generate
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    className="form-input"
+                    required
+                    value={prodBarcode}
+                    onChange={(e) => setProdBarcode(e.target.value)}
+                    placeholder="e.g. KRN-BS-KNG-042"
+                  />
                 </div>
-                <input
-                  type="text"
-                  className="form-input"
-                  required
-                  value={prodBarcode}
-                  onChange={(e) => setProdBarcode(e.target.value)}
-                  placeholder="e.g. KRN-BS-KNG-042"
-                />
-              </div>
+              )}
 
               <hr style={{ border: 'none', borderTop: '1px solid #e2e8f0', margin: '1rem 0' }} />
               <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#334155', marginBottom: '0.5rem' }}>
                 Initial Variant Specification (Size &amp; Color):
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.75rem' }}>
                 <div className="form-group">
                   <label className="form-label">Size Label</label>
                   <input
@@ -1210,12 +1307,15 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1.5rem' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowProductModal(false)}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1.5rem', alignItems: 'center' }}>
+                {bulkProgress && (
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#047857', marginRight: 'auto' }}>{bulkProgress}</span>
+                )}
+                <button type="button" className="btn btn-secondary" disabled={Boolean(bulkProgress)} onClick={() => setShowProductModal(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary" style={{ background: '#047857', border: 'none' }}>
-                  Save &amp; Generate Barcode
+                <button type="submit" className="btn btn-primary" disabled={Boolean(bulkProgress)} style={{ background: '#047857', border: 'none' }}>
+                  {bulkProgress ? 'Creating...' : bulkMode ? 'Bulk Create & Generate Barcodes' : 'Save & Generate Barcode'}
                 </button>
               </div>
             </form>
