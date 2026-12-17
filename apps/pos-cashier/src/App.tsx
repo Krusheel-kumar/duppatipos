@@ -1474,7 +1474,7 @@ export function App() {
               {selectedCategoryId !== 'cat-all' && !retailLocked && (
                 <div className="krunnex-quick-strip">
                   {products
-                    .filter((p) => p.isActive && (p.category?.id === selectedCategoryId || p.subcategory?.id === selectedCategoryId))
+                    .filter((p) => p.isActive && (p.category?.id === selectedCategoryId || p.subcategory?.id === selectedCategoryId) && (!p.variants?.length || p.variants.some((v) => (v.currentStock ?? 1) > 0)))
                     .slice(0, 10)
                     .map((p) => (
                       <button

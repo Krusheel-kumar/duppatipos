@@ -16,7 +16,7 @@ export const StockListView: React.FC<StockListViewProps> = ({
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [loading, setLoading] = useState<boolean>(false);
   const [search, setSearch] = useState<string>('');
-  const [filter, setFilter] = useState<StockFilter>('ALL');
+  const [filter, setFilter] = useState<StockFilter>('IN_STOCK');
   const [selectedBarcodeProduct, setSelectedBarcodeProduct] = useState<Product | null>(null);
 
   const fetchLiveStock = useCallback(async () => {
@@ -62,20 +62,21 @@ export const StockListView: React.FC<StockListViewProps> = ({
   const totals = useMemo(() => {
     return rows.reduce(
       (acc, r) => {
-        acc.totalProducts += 1;
+        if (r.available > 0) acc.inStockProducts += 1;
+        if (r.available >= 1 && r.available <= 3) acc.lowStockCount += 1;
+        if (r.available === 0) acc.outOfStockCount += 1;
         acc.availableStock += r.available;
         acc.totalSold += r.sold;
-        if (r.available <= 3) acc.lowOrOut += 1;
         return acc;
       },
-      { totalProducts: 0, availableStock: 0, totalSold: 0, lowOrOut: 0 }
+      { inStockProducts: 0, lowStockCount: 0, outOfStockCount: 0, availableStock: 0, totalSold: 0 }
     );
   }, [rows]);
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
-      if (filter === 'IN_STOCK' && r.available <= 3) return false;
+      if (filter === 'IN_STOCK' && r.available <= 0) return false;
       if (filter === 'LOW_STOCK' && (r.available === 0 || r.available > 3)) return false;
       if (filter === 'OUT_OF_STOCK' && r.available !== 0) return false;
 
@@ -184,8 +185,8 @@ export const StockListView: React.FC<StockListViewProps> = ({
       {/* 4 Simple KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', marginBottom: '16px' }}>
         <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px 16px' }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>TOTAL PRODUCTS</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>{totals.totalProducts}</div>
+          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>IN-STOCK PRODUCTS</div>
+          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>{totals.inStockProducts}</div>
         </div>
         <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '14px 16px' }}>
           <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#15803d' }}>AVAILABLE STOCK</div>
@@ -195,9 +196,9 @@ export const StockListView: React.FC<StockListViewProps> = ({
           <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4338ca' }}>TOTAL SOLD</div>
           <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#3730a3', marginTop: '4px' }}>{totals.totalSold} pcs</div>
         </div>
-        <div style={{ background: totals.lowOrOut > 0 ? '#fffbeb' : '#ffffff', border: `1px solid ${totals.lowOrOut > 0 ? '#fde68a' : '#e2e8f0'}`, borderRadius: '10px', padding: '14px 16px' }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: totals.lowOrOut > 0 ? '#b45309' : '#64748b' }}>LOW / OUT OF STOCK</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: totals.lowOrOut > 0 ? '#92400e' : '#0f172a', marginTop: '4px' }}>{totals.lowOrOut}</div>
+        <div style={{ background: totals.outOfStockCount > 0 ? '#fef2f2' : '#ffffff', border: `1px solid ${totals.outOfStockCount > 0 ? '#fecaca' : '#e2e8f0'}`, borderRadius: '10px', padding: '14px 16px' }}>
+          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: totals.outOfStockCount > 0 ? '#b91c1c' : '#64748b' }}>SOLD OUT (0 STOCK)</div>
+          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: totals.outOfStockCount > 0 ? '#991b1b' : '#0f172a', marginTop: '4px' }}>{totals.outOfStockCount}</div>
         </div>
       </div>
 
@@ -219,10 +220,10 @@ export const StockListView: React.FC<StockListViewProps> = ({
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           {(
             [
+              ['IN_STOCK', `In Stock (${totals.inStockProducts})`],
+              ['LOW_STOCK', `Low Stock (${totals.lowStockCount})`],
+              ['OUT_OF_STOCK', `Sold Out (${totals.outOfStockCount})`],
               ['ALL', `All (${rows.length})`],
-              ['IN_STOCK', 'In Stock'],
-              ['LOW_STOCK', 'Low Stock (1-3)'],
-              ['OUT_OF_STOCK', 'Out of Stock (0)'],
             ] as const
           ).map(([key, label]) => (
             <button
