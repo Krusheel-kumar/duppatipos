@@ -45,7 +45,7 @@ export const DEFAULT_RECEIPT_TEMPLATE_SETTINGS: ReceiptTemplateSettings = {
   showGstBreakup: true,
   showMrpSavings: true,
   showInvoiceBarcode: true,
-  fontStyle: 'THERMAL_MONO',
+  fontStyle: 'RETAIL_SANS',
 };
 
 export function getReceiptTemplateSettings(): ReceiptTemplateSettings {

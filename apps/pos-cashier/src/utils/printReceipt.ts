@@ -334,21 +334,21 @@ export async function printCustomerBill(
       if (item.taxRate !== undefined) subParts.push(`GST:${item.taxRate}%`);
       return `
       <tr>
-        <td colspan="4" style="padding: 4px 0 1px 0; font-weight: 700; font-size: 11.5px; color: #000;">
+        <td colspan="4" style="padding: 5px 0 2px 0; font-weight: 800; font-size: 13.5px; color: #000;">
           ${item.name}
         </td>
       </tr>
-      <tr style="border-bottom: 1px dotted #999;">
-        <td style="padding: 0 0 4px 0; font-size: 10px; color: #222;">
+      <tr style="border-bottom: 1.5px dotted #000;">
+        <td style="padding: 0 0 5px 0; font-size: 12px; font-weight: 700; color: #000;">
           ${subParts.join(' · ') || '—'}
         </td>
-        <td style="text-align: center; padding: 0 4px 4px 4px; font-size: 11px; font-variant-numeric: tabular-nums;">
+        <td style="text-align: center; padding: 0 4px 5px 4px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: #000;">
           ${item.quantity}
         </td>
-        <td style="text-align: right; padding: 0 4px 4px 4px; font-size: 11px; font-variant-numeric: tabular-nums;">
+        <td style="text-align: right; padding: 0 4px 5px 4px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: #000;">
           ${rate.toFixed(2)}
         </td>
-        <td style="text-align: right; padding: 0 0 4px 4px; font-weight: 700; font-size: 11.5px; font-variant-numeric: tabular-nums;">
+        <td style="text-align: right; padding: 0 0 5px 4px; font-weight: 800; font-size: 13.5px; font-variant-numeric: tabular-nums; color: #000;">
           ${item.lineTotal.toFixed(2)}
         </td>
       </tr>
@@ -370,9 +370,9 @@ export async function printCustomerBill(
   const gstBreakupHtml = tpl.showGstBreakup && gstSlabs.size > 0
     ? `
       <div class="divider"></div>
-      <div style="font-size: 10px; font-weight: 700; margin-bottom: 2px;">GST TAX SUMMARY</div>
-      <table style="width: 100%; font-size: 10px; font-variant-numeric: tabular-nums;">
-        <tr style="border-bottom: 1px dashed #000; font-weight: 700;">
+      <div style="font-size: 12px; font-weight: 800; margin-bottom: 3px; color: #000;">GST TAX SUMMARY</div>
+      <table style="width: 100%; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: #000;">
+        <tr style="border-bottom: 1.5px dashed #000; font-weight: 800;">
           <td style="text-align: left;">Rate</td>
           <td style="text-align: right;">Taxable</td>
           <td style="text-align: right;">CGST</td>
@@ -449,47 +449,50 @@ export async function printCustomerBill(
             padding: 3mm 2mm 6mm 2mm;
             width: ${bodyW};
             font-family: ${fontFamily};
-            font-size: 11.5px;
-            font-weight: 500;
+            font-size: 13.5px;
+            font-weight: 700;
             color: #000000;
-            line-height: 1.35;
+            line-height: 1.38;
             font-variant-numeric: tabular-nums;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
           }
           .center { text-align: center; }
-          .bold { font-weight: 700; }
+          .bold { font-weight: 800; }
           .outlet-name {
-            font-size: 15px;
-            font-weight: 700;
+            font-size: 19px;
+            font-weight: 800;
             letter-spacing: 0.04em;
             color: #000000;
             text-transform: uppercase;
-            margin-bottom: 2px;
+            margin-bottom: 3px;
             line-height: 1.2;
           }
-          .outlet-sub { font-size: 10.5px; color: #000000; margin-bottom: 2px; }
+          .outlet-sub { font-size: 12.5px; font-weight: 700; color: #000000; margin-bottom: 2px; }
           .bill-title {
-            font-size: 12px;
-            font-weight: 700;
+            font-size: 14px;
+            font-weight: 800;
             color: #000000;
-            border-top: 1px dashed #000000;
-            border-bottom: 1px dashed #000000;
-            padding: 4px 0;
-            margin: 6px 0;
+            border-top: 1.5px dashed #000000;
+            border-bottom: 1.5px dashed #000000;
+            padding: 5px 0;
+            margin: 7px 0;
             letter-spacing: 0.06em;
           }
-          .divider { border-top: 1px dashed #000000; margin: 6px 0; }
+          .divider { border-top: 1.5px dashed #000000; margin: 7px 0; }
           table { width: 100%; border-collapse: collapse; color: #000000; }
-          .totals-table td { padding: 2px 0; font-size: 11.5px; }
+          .totals-table td { padding: 3px 0; font-size: 13.5px; font-weight: 700; color: #000000; }
           .grand-total {
-            font-size: 14px;
-            font-weight: 700;
+            font-size: 16.5px;
+            font-weight: 800;
             color: #000000;
-            border-top: 1px dashed #000000;
-            border-bottom: 1px dashed #000000;
+            border-top: 1.5px dashed #000000;
+            border-bottom: 1.5px dashed #000000;
           }
           .footer-msg {
             text-align: center;
-            font-size: 10.5px;
+            font-size: 12px;
+            font-weight: 700;
             color: #000000;
             margin-top: 8px;
             line-height: 1.4;
@@ -507,7 +510,7 @@ export async function printCustomerBill(
           <div class="bill-title">${billTitle}</div>
         </div>
 
-        <table style="margin: 4px 0; font-size: 10.5px;">
+        <table style="margin: 4px 0; font-size: 12.5px; font-weight: 700; color: #000;">
           <tr>
             <td><strong>Bill No:</strong> ${data.invoiceNumber || data.orderNumber}</td>
             <td style="text-align: right;">${new Date(data.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
@@ -527,7 +530,7 @@ export async function printCustomerBill(
 
         <table>
           <thead>
-            <tr style="border-bottom: 1px dashed #000; font-size: 10.5px; font-weight: 700;">
+            <tr style="border-bottom: 1.5px dashed #000; font-size: 12.5px; font-weight: 800; color: #000;">
               <th style="text-align: left; padding-bottom: 3px;">ITEM / HSN</th>
               <th style="text-align: center; padding: 0 4px 3px 4px;">QTY</th>
               <th style="text-align: right; padding: 0 4px 3px 4px;">RATE</th>

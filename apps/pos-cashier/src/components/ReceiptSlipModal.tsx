@@ -226,10 +226,10 @@ Thank you for shopping with us! 🌿`;
                   borderRadius: '4px',
                   boxShadow: '0 4px 14px rgba(15, 23, 42, 0.14)',
                   fontFamily,
-                  fontSize: '0.78rem',
-                  fontWeight: 500,
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
                   color: '#000000',
-                  lineHeight: 1.38,
+                  lineHeight: 1.4,
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
