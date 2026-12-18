@@ -60,7 +60,7 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
   const [prodMrp, setProdMrp] = useState('3499');
   const [prodPrice, setProdPrice] = useState('2699');
   const [prodTaxRate, setProdTaxRate] = useState('5');
-  const [prodStock, setProdStock] = useState('5');
+  const [prodStock, setProdStock] = useState('1');
   const [prodCategoryId, setProdCategoryId] = useState('');
   const [prodSubcategoryId, setProdSubcategoryId] = useState('');
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -124,7 +124,7 @@ export const AdminMenuManagement: React.FC<AdminMenuManagementProps> = ({
     setProdMrp('3499');
     setProdPrice('2699');
     setProdTaxRate('5');
-    setProdStock('5');
+    setProdStock('1');
     setProdCategoryId(categories[0]?.id || '');
     setProdSubcategoryId('');
     setShowInlineNewCat(false);

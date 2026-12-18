@@ -508,6 +508,12 @@ export async function catalogRoutes(app: FastifyInstance) {
       .returning();
 
     if (!deleted) return reply.status(404).send({ error: 'Product not found' });
+
+    // Free unsold AVAILABLE barcode units so the printed sticker code can be reused if re-added
+    await db
+      .delete(barcodeUnits)
+      .where(and(eq(barcodeUnits.productId, id), eq(barcodeUnits.storeId, storeId), eq(barcodeUnits.status, 'AVAILABLE')));
+
     return { success: true, id: deleted.id };
   });
 
