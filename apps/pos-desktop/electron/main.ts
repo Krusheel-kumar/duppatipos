@@ -1,6 +1,8 @@
 import fs from 'node:fs';
+import https from 'node:https';
+import http from 'node:http';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, net } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { getSystemPrinters, printHtmlSilent, type PrintHtmlOptions } from './printerBridge';
 import { initLocalDb } from './sqliteDb';
@@ -106,6 +108,46 @@ async function createMainWindow(): Promise<void> {
   });
 }
 
+function nodeHttpRequest(
+  targetUrl: string,
+  opts: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number } = {}
+): Promise<{ ok: boolean; status: number; statusText: string; text: string }> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(targetUrl);
+    const lib = parsed.protocol === 'http:' ? http : https;
+    const req = lib.request(
+      parsed,
+      {
+        method: opts.method || 'GET',
+        headers: opts.headers || {},
+        family: 4,
+        timeout: opts.timeoutMs ?? 15000,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+        res.on('end', () => {
+          const status = res.statusCode || 0;
+          resolve({
+            ok: status >= 200 && status < 300,
+            status,
+            statusText: res.statusMessage || '',
+            text: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy(new Error('Request timed out'));
+    });
+    req.on('error', (err) => reject(err));
+    if (opts.body) {
+      req.write(opts.body);
+    }
+    req.end();
+  });
+}
+
 function registerIpcHandlers(): void {
   ipcMain.handle('desktop:check-health', async (_event, baseUrl?: string) => {
     const raw = (baseUrl || '').trim();
@@ -114,20 +156,8 @@ function registerIpcHandlers(): void {
         ? 'https://duppati-pos-production.up.railway.app'
         : raw
     ).replace(/\/+$/, '');
-    const healthUrl = `${target}/api/v1/health`;
-    const withTimeout = <T,>(promise: Promise<T>, ms = 10000): Promise<T> =>
-      Promise.race([
-        promise,
-        new Promise<T>((_, reject) => setTimeout(() => reject(new Error('Timeout')), ms)),
-      ]);
     try {
-      const res = await withTimeout(net.fetch(healthUrl, { method: 'GET' }));
-      if (res.ok) return true;
-    } catch {
-      // Fallback to Node fetch below
-    }
-    try {
-      const res = await withTimeout(fetch(healthUrl, { method: 'GET' }));
+      const res = await nodeHttpRequest(`${target}/api/v1/health`, { method: 'GET', timeoutMs: 10000 });
       return res.ok;
     } catch {
       return false;
@@ -149,25 +179,28 @@ function registerIpcHandlers(): void {
         password: payload.password,
         rememberMe: payload.rememberMe ?? true,
       });
-      const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+      const headers = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'Content-Length': String(Buffer.byteLength(body)),
+      };
       try {
-        const res = await net.fetch(url, { method: 'POST', headers, body });
-        const data = await res.json().catch(() => ({}));
+        const res = await nodeHttpRequest(url, { method: 'POST', headers, body, timeoutMs: 15000 });
+        let data: Record<string, unknown> = {};
+        try {
+          data = JSON.parse(res.text) as Record<string, unknown>;
+        } catch {
+          data = {};
+        }
         return { ok: res.ok, status: res.status, data };
       } catch (err) {
-        try {
-          const res = await fetch(url, { method: 'POST', headers, body });
-          const data = await res.json().catch(() => ({}));
-          return { ok: res.ok, status: res.status, data };
-        } catch (err2) {
-          return {
-            ok: false,
-            status: 0,
-            data: {
-              error: `Desktop network error (${err2 instanceof Error ? err2.message : err instanceof Error ? err.message : 'unreachable'})`,
-            },
-          };
-        }
+        return {
+          ok: false,
+          status: 0,
+          data: {
+            error: `Desktop network error (${err instanceof Error ? err.message : 'unreachable'})`,
+          },
+        };
       }
     }
   );

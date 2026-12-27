@@ -217,7 +217,11 @@ export const AuthLoginScreen: React.FC<AuthLoginScreenProps> = ({
           </span>
         </div>
         <div style={{ textAlign: 'center', marginTop: '6px', fontSize: '0.7rem', color: '#94a3b8' }}>
-          {posApiClient.getConfig().baseUrl.replace(/^https?:\/\//, '')}
+          {posApiClient.getConfig().baseUrl.replace(/^https?:\/\//, '')} •{' '}
+          {typeof window !== 'undefined' &&
+          Boolean((window as unknown as { desktopPos?: { isDesktop?: boolean } }).desktopPos?.isDesktop)
+            ? 'Desktop IPC'
+            : 'Web'}
         </div>
       </div>
     </div>
