@@ -77,6 +77,19 @@ async function createMainWindow(): Promise<void> {
 }
 
 function registerIpcHandlers(): void {
+  ipcMain.handle('desktop:check-health', async (_event, baseUrl?: string) => {
+    const target = (baseUrl || 'https://duppati-pos-production.up.railway.app').replace(/\/+$/, '');
+    try {
+      const res = await fetch(`${target}/api/v1/health`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(10000),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  });
+
   ipcMain.handle('desktop:get-printers', async () => getSystemPrinters(mainWindow));
 
   ipcMain.handle('desktop:print-html', async (_event, htmlContent: string, options?: PrintHtmlOptions) =>

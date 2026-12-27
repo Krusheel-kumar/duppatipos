@@ -1313,9 +1313,16 @@ export class PosApiClient {
 
   public async checkHealth(): Promise<boolean> {
     try {
+      const desktop =
+        typeof window !== 'undefined'
+          ? (window as unknown as { desktopPos?: { checkHealth?: (baseUrl?: string) => Promise<boolean> } }).desktopPos
+          : undefined;
+      if (desktop?.checkHealth) {
+        return await desktop.checkHealth(this.config.baseUrl);
+      }
       const res = await fetch(`${this.config.baseUrl}/api/v1/health`, {
         method: 'GET',
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(10000),
       });
       return res.ok;
     } catch {

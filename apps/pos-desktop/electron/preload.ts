@@ -10,6 +10,7 @@ export interface DesktopSyncStatus {
 contextBridge.exposeInMainWorld('desktopPos', {
   isDesktop: true,
   platform: process.platform,
+  checkHealth: (baseUrl?: string) => ipcRenderer.invoke('desktop:check-health', baseUrl),
   getPrinters: () => ipcRenderer.invoke('desktop:get-printers'),
   printHtml: (htmlContent: string, options?: { deviceName?: string; silent?: boolean }) =>
     ipcRenderer.invoke('desktop:print-html', htmlContent, options),

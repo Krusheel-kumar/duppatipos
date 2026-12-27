@@ -167,21 +167,21 @@ export const AuthLoginScreen: React.FC<AuthLoginScreenProps> = ({
 
           <button
             type="submit"
-            disabled={isLoading || connectivity === 'OFFLINE'}
+            disabled={isLoading}
             style={{
               width: '100%',
               padding: '11px',
               borderRadius: '9px',
               border: 'none',
-              background: connectivity === 'OFFLINE' ? '#94a3b8' : '#2563eb',
+              background: isLoading ? '#94a3b8' : '#2563eb',
               color: '#ffffff',
               fontSize: '0.92rem',
               fontWeight: 700,
-              cursor: isLoading || connectivity === 'OFFLINE' ? 'not-allowed' : 'pointer',
+              cursor: isLoading ? 'not-allowed' : 'pointer',
               marginTop: '4px',
             }}
           >
-            {isLoading ? 'Signing in & loading catalog...' : connectivity === 'OFFLINE' ? 'Waiting for Internet...' : 'Sign In'}
+            {isLoading ? 'Signing in & loading catalog...' : 'Sign In'}
           </button>
         </form>
 
