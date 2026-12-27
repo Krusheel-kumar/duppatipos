@@ -117,6 +117,13 @@ export function App() {
     typeof navigator !== 'undefined' && !navigator.onLine ? 'OFFLINE' : 'ONLINE'
   );
   const [sessionMessage, setSessionMessage] = useState<string | null>(null);
+  const [desktopUpdate, setDesktopUpdate] = useState<{ status: string; percent?: number; version?: string }>({
+    status: 'idle',
+  });
+  const [desktopSync, setDesktopSync] = useState<{ state: string; pendingCount: number }>({
+    state: 'IDLE',
+    pendingCount: 0,
+  });
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [orderSuccessMessage, setOrderSuccessMessage] = useState<string | null>(null);
 
@@ -272,9 +279,26 @@ export function App() {
     posApiClient.syncDesktopBridge();
     const healthTimer = setInterval(verifyHealth, 30000);
 
+    const desktopBridge = (window as unknown as {
+      desktopPos?: {
+        onUpdateStatus?: (cb: (s: { status: string; percent?: number; version?: string }) => void) => () => void;
+        onSyncStatus?: (cb: (s: { state: string; pendingCount: number }) => void) => () => void;
+      };
+    }).desktopPos;
+
+    const unsubUpdate = desktopBridge?.onUpdateStatus?.((s) => setDesktopUpdate(s));
+    const unsubSync = desktopBridge?.onSyncStatus?.((s) => {
+      setDesktopSync({ state: s.state, pendingCount: s.pendingCount });
+      if (s.state === 'IDLE') {
+        void loadCatalog();
+      }
+    });
+
     return () => {
       active = false;
       clearInterval(healthTimer);
+      unsubUpdate?.();
+      unsubSync?.();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('focus', verifyHealth);
@@ -1171,7 +1195,7 @@ export function App() {
           </button>
 
           <img
-            src="/krunnex-pos-logo.png"
+            src="./krunnex-pos-logo.png"
             alt="Krunnex POS"
             className="header-brand-logo"
           />
@@ -1217,6 +1241,68 @@ export function App() {
                   : 'Offline'}
             </span>
           </span>
+          {typeof window !== 'undefined' &&
+            Boolean((window as unknown as { desktopPos?: { isDesktop?: boolean } }).desktopPos?.isDesktop) && (
+              <button
+                type="button"
+                className="header-online-pill"
+                style={{
+                  cursor: 'pointer',
+                  background:
+                    desktopUpdate.status === 'ready'
+                      ? '#dcfce7'
+                      : desktopUpdate.status === 'downloading' || desktopSync.state === 'SYNCING'
+                        ? '#fef3c7'
+                        : '#eff6ff',
+                  color:
+                    desktopUpdate.status === 'ready'
+                      ? '#166534'
+                      : desktopUpdate.status === 'downloading' || desktopSync.state === 'SYNCING'
+                        ? '#92400e'
+                        : '#1d4ed8',
+                  borderColor:
+                    desktopUpdate.status === 'ready'
+                      ? '#86efac'
+                      : desktopUpdate.status === 'downloading' || desktopSync.state === 'SYNCING'
+                        ? '#fde68a'
+                        : '#bfdbfe',
+                }}
+                title="Sync live backend catalog & check for Desktop app updates"
+                onClick={() => {
+                  const bridge = (window as unknown as {
+                    desktopPos?: {
+                      installUpdate?: () => void;
+                      checkForUpdates?: () => Promise<unknown>;
+                      triggerSync?: () => Promise<unknown>;
+                    };
+                  }).desktopPos;
+                  if (desktopUpdate.status === 'ready') {
+                    bridge?.installUpdate?.();
+                  } else {
+                    void bridge?.triggerSync?.();
+                    void bridge?.checkForUpdates?.();
+                    void loadCatalog();
+                    void loadAllOrders();
+                  }
+                }}
+              >
+                <span>
+                  {desktopUpdate.status === 'ready'
+                    ? `↻ Restart to Update${desktopUpdate.version ? ` (v${desktopUpdate.version})` : ''}`
+                    : desktopUpdate.status === 'downloading'
+                      ? `↓ Updating ${desktopUpdate.percent ?? 0}%`
+                      : desktopUpdate.status === 'checking'
+                        ? '↻ Checking Updates...'
+                        : desktopSync.state === 'SYNCING'
+                          ? `↻ Syncing${desktopSync.pendingCount > 0 ? ` (${desktopSync.pendingCount})` : '...'}`
+                          : desktopSync.pendingCount > 0
+                            ? `↻ Sync (${desktopSync.pendingCount})`
+                            : desktopUpdate.status === 'up-to-date'
+                              ? '✓ Up to date'
+                              : '↻ Sync & Update'}
+                </span>
+              </button>
+            )}
           <button type="button" className="header-ref-new-order-btn" onClick={handleNewOrder} disabled={retailBusy} aria-keyshortcuts="F2" title="New Sale (F2)">
             <IconPlus size={15} />
             <span>New sale</span>

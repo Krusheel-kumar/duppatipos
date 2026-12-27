@@ -64,6 +64,27 @@ async function createMainWindow(): Promise<void> {
     try {
       autoUpdater.autoDownload = true;
       autoUpdater.autoInstallOnAppQuit = true;
+      autoUpdater.on('checking-for-update', () => {
+        mainWindow?.webContents.send('desktop:update-status', { status: 'checking' });
+      });
+      autoUpdater.on('update-available', (info) => {
+        mainWindow?.webContents.send('desktop:update-status', { status: 'available', version: info.version });
+      });
+      autoUpdater.on('download-progress', (progress) => {
+        mainWindow?.webContents.send('desktop:update-status', {
+          status: 'downloading',
+          percent: Math.round(progress.percent || 0),
+        });
+      });
+      autoUpdater.on('update-downloaded', (info) => {
+        mainWindow?.webContents.send('desktop:update-status', { status: 'ready', version: info.version });
+      });
+      autoUpdater.on('update-not-available', () => {
+        mainWindow?.webContents.send('desktop:update-status', { status: 'up-to-date' });
+      });
+      autoUpdater.on('error', () => {
+        mainWindow?.webContents.send('desktop:update-status', { status: 'idle' });
+      });
       void autoUpdater.checkForUpdatesAndNotify();
     } catch {
       // Ignore update errors when offline
@@ -111,6 +132,23 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('desktop:trigger-sync', async () => runSyncCycle(mainWindow));
   ipcMain.handle('desktop:get-sync-stats', async () => getSyncStats());
+  ipcMain.handle('desktop:check-updates', async () => {
+    if (!app.isPackaged) {
+      mainWindow?.webContents.send('desktop:update-status', { status: 'up-to-date' });
+      return { ok: true, status: 'up-to-date' };
+    }
+    try {
+      mainWindow?.webContents.send('desktop:update-status', { status: 'checking' });
+      await autoUpdater.checkForUpdatesAndNotify();
+      return { ok: true };
+    } catch {
+      mainWindow?.webContents.send('desktop:update-status', { status: 'idle' });
+      return { ok: false };
+    }
+  });
+  ipcMain.handle('desktop:install-update', () => {
+    autoUpdater.quitAndInstall();
+  });
   ipcMain.handle('desktop:local-categories', async () => getLocalCategories());
   ipcMain.handle('desktop:local-products', async () => getLocalProducts());
   ipcMain.handle('desktop:local-store', async () => getLocalStore());

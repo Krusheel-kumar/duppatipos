@@ -28,4 +28,14 @@ contextBridge.exposeInMainWorld('desktopPos', {
     ipcRenderer.on('desktop:sync-status', handler);
     return () => ipcRenderer.removeListener('desktop:sync-status', handler);
   },
+  checkForUpdates: () => ipcRenderer.invoke('desktop:check-updates'),
+  installUpdate: () => ipcRenderer.invoke('desktop:install-update'),
+  onUpdateStatus: (callback: (status: { status: string; percent?: number; version?: string }) => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      status: { status: string; percent?: number; version?: string }
+    ) => callback(status);
+    ipcRenderer.on('desktop:update-status', handler);
+    return () => ipcRenderer.removeListener('desktop:update-status', handler);
+  },
 });

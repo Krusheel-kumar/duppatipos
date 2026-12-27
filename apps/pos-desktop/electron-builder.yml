@@ -25,3 +25,7 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Duppati POS
   perMachine: false
+publish:
+  - provider: github
+    owner: Krusheel-kumar
+    repo: duppati-pos
