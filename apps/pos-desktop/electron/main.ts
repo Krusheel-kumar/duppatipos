@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, net } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { getSystemPrinters, printHtmlSilent, type PrintHtmlOptions } from './printerBridge';
 import { initLocalDb } from './sqliteDb';
@@ -115,7 +115,7 @@ function registerIpcHandlers(): void {
         : raw
     ).replace(/\/+$/, '');
     try {
-      const res = await fetch(`${target}/api/v1/health`, {
+      const res = await net.fetch(`${target}/api/v1/health`, {
         method: 'GET',
         signal: AbortSignal.timeout(10000),
       });

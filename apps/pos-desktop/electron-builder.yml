@@ -13,6 +13,7 @@ files:
   - from: node_modules/sql.js/dist/sql-wasm.wasm
     to: dist-electron/sql-wasm.wasm
 asar: true
+afterPack: ./scripts/setIcon.js
 win:
   signAndEditExecutable: false
   icon: build/icon.ico

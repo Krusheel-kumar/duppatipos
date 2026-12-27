@@ -1,6 +1,6 @@
 {
   "name": "@krunnex/pos-desktop",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "Krunnex Technologies",
   "description": "Duppati POS — Windows Desktop Application (Offline-First SQLite + Silent Thermal Printing)",
   "main": "dist-electron/main.js",

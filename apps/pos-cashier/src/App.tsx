@@ -151,6 +151,9 @@ export function App() {
     setCatalogError('');
     try {
       setProducts(await posApiClient.getProducts());
+      if (typeof navigator === 'undefined' || navigator.onLine) {
+        setConnectivity('ONLINE');
+      }
     } catch {
       setCatalogError('Catalog is unavailable. Check your connection or sign in to reload it.');
     } finally {
