@@ -114,11 +114,20 @@ function registerIpcHandlers(): void {
         ? 'https://duppati-pos-production.up.railway.app'
         : raw
     ).replace(/\/+$/, '');
+    const healthUrl = `${target}/api/v1/health`;
+    const withTimeout = <T,>(promise: Promise<T>, ms = 10000): Promise<T> =>
+      Promise.race([
+        promise,
+        new Promise<T>((_, reject) => setTimeout(() => reject(new Error('Timeout')), ms)),
+      ]);
     try {
-      const res = await net.fetch(`${target}/api/v1/health`, {
-        method: 'GET',
-        signal: AbortSignal.timeout(10000),
-      });
+      const res = await withTimeout(net.fetch(healthUrl, { method: 'GET' }));
+      if (res.ok) return true;
+    } catch {
+      // Fallback to Node fetch below
+    }
+    try {
+      const res = await withTimeout(fetch(healthUrl, { method: 'GET' }));
       return res.ok;
     } catch {
       return false;
