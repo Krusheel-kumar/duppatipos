@@ -60,7 +60,7 @@ export const AuthLoginScreen: React.FC<AuthLoginScreenProps> = ({
       >
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
           <img
-            src="/krunnex-pos-logo.png"
+            src="./krunnex-pos-logo.png"
             alt="Krunnex POS"
             style={{ height: '42px', width: 'auto', objectFit: 'contain', margin: '0 auto 10px', display: 'block' }}
           />

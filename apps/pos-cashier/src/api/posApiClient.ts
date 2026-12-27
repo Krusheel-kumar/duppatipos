@@ -63,7 +63,16 @@ export class PosApiClient {
   private config: PosApiConfig;
 
   constructor(config?: Partial<PosApiConfig>) {
-    const rawBaseUrl = (config?.baseUrl || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').trim().replace(/\/+$/, '');
+    const isDesktop =
+      typeof window !== 'undefined' &&
+      Boolean((window as unknown as { desktopPos?: { isDesktop?: boolean } }).desktopPos?.isDesktop);
+    const envBaseUrl = (config?.baseUrl || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080')
+      .trim()
+      .replace(/\/+$/, '');
+    const rawBaseUrl =
+      isDesktop && (!envBaseUrl || envBaseUrl.includes('localhost'))
+        ? 'https://duppati-pos-production.up.railway.app'
+        : envBaseUrl;
     const normalizedBaseUrl = /^https?:\/\//i.test(rawBaseUrl) ? rawBaseUrl : `https://${rawBaseUrl}`;
     this.config = {
       baseUrl: normalizedBaseUrl,

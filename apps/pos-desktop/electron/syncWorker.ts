@@ -15,7 +15,7 @@ export interface DesktopSyncConfig {
 }
 
 let syncConfig: DesktopSyncConfig = {
-  apiBaseUrl: 'https://krunnex-pos-api-production.up.railway.app',
+  apiBaseUrl: 'https://duppati-pos-production.up.railway.app',
   token: '',
 };
 
