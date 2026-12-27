@@ -114,6 +114,11 @@ export class PosApiClient {
       headers: this.getHeaders(),
     });
 
+    if (res.status === 401 && this.getToken()) {
+      this.logout();
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pos:session-expired'));
+    }
+
     if (!res.ok) {
       throw new Error(`Failed to load categories: ${res.status} ${res.statusText}`);
     }
@@ -134,6 +139,11 @@ export class PosApiClient {
       method: 'GET',
       headers: this.getHeaders(),
     });
+
+    if (res.status === 401 && this.getToken()) {
+      this.logout();
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pos:session-expired'));
+    }
 
     if (!res.ok) {
       throw new Error(`Failed to load products: ${res.status} ${res.statusText}`);
@@ -896,7 +906,7 @@ export class PosApiClient {
     }
   }
 
-  public async login(email: string, password: string): Promise<{
+  public async login(email: string, password: string, rememberMe = true): Promise<{
     token: string;
     user: { id: string; name: string; email: string; role: 'admin' | 'cashier' };
     store: {
@@ -914,7 +924,7 @@ export class PosApiClient {
     const res = await fetch(`${this.config.baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, rememberMe }),
     });
 
     if (!res.ok) {
@@ -1221,11 +1231,27 @@ export class PosApiClient {
     return data;
   }
 
+  public async checkHealth(): Promise<boolean> {
+    try {
+      const res = await fetch(`${this.config.baseUrl}/api/v1/health`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(4500),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
   public async getStore() {
     const res = await fetch(`${this.config.baseUrl}/api/v1/store`, {
       method: 'GET',
       headers: this.getHeaders(),
     });
+    if (res.status === 401 && this.getToken()) {
+      this.logout();
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pos:session-expired'));
+    }
     if (!res.ok) throw new Error(`Failed to fetch store (${res.status})`);
     return res.json();
   }

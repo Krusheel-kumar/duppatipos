@@ -23,6 +23,7 @@ import { LoginModal } from './components/LoginModal';
 import { HoldBillsModal, type HeldBillEntry } from './components/HoldBillsModal';
 import { subscribeToScannedBarcodes } from './utils/scannerSyncBus';
 import { posApiClient, BarcodeScanError } from './api/posApiClient';
+import { AuthLoginScreen } from './components/AuthLoginScreen';
 import { getStoredTables, saveTables, type RestaurantTable } from './utils/tableStorage';
 import {
   IconOrders,
@@ -112,6 +113,10 @@ export function App() {
       return null;
     }
   });
+  const [connectivity, setConnectivity] = useState<'ONLINE' | 'RECONNECTING' | 'OFFLINE'>(() =>
+    typeof navigator !== 'undefined' && !navigator.onLine ? 'OFFLINE' : 'ONLINE'
+  );
+  const [sessionMessage, setSessionMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [orderSuccessMessage, setOrderSuccessMessage] = useState<string | null>(null);
 
@@ -208,6 +213,73 @@ export function App() {
     }, 15000); // 15s live refresh
     return () => clearInterval(interval);
   }, [loadCatalog, loadTables, loadAllOrders]);
+
+  // Real-time online/offline connectivity monitor + 30s health heartbeat + session expiry listener
+  useEffect(() => {
+    let active = true;
+    let lastState: 'ONLINE' | 'RECONNECTING' | 'OFFLINE' =
+      typeof navigator !== 'undefined' && !navigator.onLine ? 'OFFLINE' : 'ONLINE';
+
+    const verifyHealth = async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (active) {
+          lastState = 'OFFLINE';
+          setConnectivity('OFFLINE');
+        }
+        return;
+      }
+      const ok = await posApiClient.checkHealth();
+      if (!active) return;
+      if (ok) {
+        const wasDisconnected = lastState !== 'ONLINE';
+        lastState = 'ONLINE';
+        setConnectivity('ONLINE');
+        if (wasDisconnected) {
+          void loadCatalog();
+          void loadAllOrders();
+        }
+      } else {
+        lastState = 'OFFLINE';
+        setConnectivity('OFFLINE');
+      }
+    };
+
+    const handleOnline = () => {
+      if (!active) return;
+      lastState = 'RECONNECTING';
+      setConnectivity('RECONNECTING');
+      void verifyHealth();
+    };
+
+    const handleOffline = () => {
+      if (!active) return;
+      lastState = 'OFFLINE';
+      setConnectivity('OFFLINE');
+    };
+
+    const handleSessionExpired = () => {
+      if (!active) return;
+      setAuthUser(null);
+      setSessionMessage('Session expired — please sign in again');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('focus', verifyHealth);
+    window.addEventListener('pos:session-expired', handleSessionExpired);
+
+    void verifyHealth();
+    const healthTimer = setInterval(verifyHealth, 30000);
+
+    return () => {
+      active = false;
+      clearInterval(healthTimer);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('focus', verifyHealth);
+      window.removeEventListener('pos:session-expired', handleSessionExpired);
+    };
+  }, [loadCatalog, loadAllOrders]);
 
   // Recalculate totals with backend pricing when cart items change
   useEffect(() => {
@@ -1052,6 +1124,21 @@ export function App() {
     );
   }
 
+  if (!authUser) {
+    return (
+      <AuthLoginScreen
+        connectivity={connectivity}
+        sessionMessage={sessionMessage}
+        onLoginSuccess={(user) => {
+          setAuthUser(user);
+          setSessionMessage(null);
+          void loadCatalog();
+          void loadAllOrders();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="pos-app-layout">
       {/* Off-canvas Backdrop for Collapsible Sidebar on smaller screens */}
@@ -1104,9 +1191,30 @@ export function App() {
         </div>
 
         <div className="pos-header-right-actions">
-          <span className="header-online-pill" title="Backend & DB connection status">
+          <span
+            className={`header-online-pill ${
+              connectivity === 'OFFLINE'
+                ? 'is-offline'
+                : connectivity === 'RECONNECTING'
+                  ? 'is-reconnecting'
+                  : 'is-online'
+            }`}
+            title={
+              connectivity === 'ONLINE'
+                ? 'Connected to live server & database'
+                : connectivity === 'RECONNECTING'
+                  ? 'Internet restored — verifying server connection'
+                  : 'No internet or server unreachable'
+            }
+          >
             <span className="header-online-dot" aria-hidden="true" />
-            <span>Online</span>
+            <span>
+              {connectivity === 'ONLINE'
+                ? 'Online'
+                : connectivity === 'RECONNECTING'
+                  ? 'Reconnecting...'
+                  : 'Offline'}
+            </span>
           </span>
           <button type="button" className="header-ref-new-order-btn" onClick={handleNewOrder} disabled={retailBusy} aria-keyshortcuts="F2" title="New Sale (F2)">
             <IconPlus size={15} />
@@ -1143,6 +1251,23 @@ export function App() {
           )}
         </div>
       </header>
+
+      {connectivity === 'OFFLINE' && (
+        <div
+          role="status"
+          style={{
+            background: '#fef2f2',
+            color: '#991b1b',
+            borderBottom: '1px solid #fecaca',
+            padding: '6px 16px',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            textAlign: 'center',
+          }}
+        >
+          Internet or server connection lost — showing cached view. Live catalog &amp; billing will resume automatically when back online.
+        </div>
+      )}
 
       {/* MAIN CONTAINER: LEFT SIDEBAR + CENTER (CATALOG/TABLES) + RIGHT CART */}
       <div className="pos-ref-main-container">

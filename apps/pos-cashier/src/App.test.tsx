@@ -49,6 +49,12 @@ const mockProducts: Product[] = [
 describe('Single-Store Textile Retail POS', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.localStorage.setItem(
+      'krunnex_pos_user',
+      JSON.stringify({ name: 'Test Cashier', email: 'cashier@krunnex.com', role: 'cashier' })
+    );
+    window.localStorage.setItem('krunnex_pos_token', 'test-jwt');
+    vi.spyOn(posApiClient, 'checkHealth').mockResolvedValue(true);
     vi.spyOn(posApiClient, 'getOrders').mockResolvedValue([]);
     vi.spyOn(posApiClient, 'getBills').mockResolvedValue([]);
     vi.spyOn(posApiClient, 'getTables').mockResolvedValue([]);
@@ -106,6 +112,7 @@ describe('Single-Store Textile Retail POS', () => {
   });
 
   it('accepts a prefixed scanner barcode while a customer field is focused', async () => {
+    vi.spyOn(posApiClient, 'getCategories').mockResolvedValue(mockCategories);
     vi.spyOn(posApiClient, 'getProducts').mockResolvedValue(mockProducts);
     render(<App />);
 
@@ -118,7 +125,9 @@ describe('Single-Store Textile Retail POS', () => {
     }
     expect(fireEvent.keyDown(mobile, { key: 'Enter' })).toBe(false);
     expect(mobile).toHaveValue('9876543210');
-    expect(screen.getByRole('cell', { name: /Egyptian Cotton Bedsheet/ })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('cell', { name: /Egyptian Cotton Bedsheet/ })).toBeInTheDocument();
+    });
   });
 
   it('scans a product and only shows a receipt after the invoice is saved', async () => {
@@ -212,6 +221,20 @@ describe('Single-Store Textile Retail POS', () => {
     await waitFor(() => {
       expect(screen.getByText('Daily Sales Closing Report (Z-Report)')).toBeInTheDocument();
       expect(screen.getByText(/PAYMENT MODE RECONCILIATION/i)).toBeInTheDocument();
+    });
+  });
+
+  it('shows AuthLoginScreen when counter is not signed in', async () => {
+    window.localStorage.removeItem('krunnex_pos_user');
+    window.localStorage.removeItem('krunnex_pos_token');
+    vi.spyOn(posApiClient, 'getCategories').mockResolvedValue(mockCategories);
+    vi.spyOn(posApiClient, 'getProducts').mockResolvedValue(mockProducts);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Sign in to Duppati POS/i)).toBeInTheDocument();
+      expect(screen.getByText(/Keep this counter signed in \(7 days\)/i)).toBeInTheDocument();
     });
   });
 });

@@ -16,8 +16,8 @@ declare module 'fastify' {
   }
 }
 
-export function signToken(user: AuthUser): string {
-  return jwt.sign(user, env.JWT_SECRET, { expiresIn: '24h' });
+export function signToken(user: AuthUser, expiresIn: '24h' | '7d' = '24h'): string {
+  return jwt.sign(user, env.JWT_SECRET, { expiresIn });
 }
 
 export async function requireAuth(request: FastifyRequest, reply: FastifyReply) {

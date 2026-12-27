@@ -6314,7 +6314,11 @@ body, .pos-app-layout {
   font-size: 0.82rem;
   font-weight: 600;
   color: #334155;
-  padding: 0 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  transition: all 0.2s ease;
 }
 
 .header-online-dot {
@@ -6323,6 +6327,26 @@ body, .pos-app-layout {
   border-radius: 999px;
   background: #10b981;
   display: inline-block;
+}
+
+.header-online-pill.is-reconnecting {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #fde68a;
+}
+
+.header-online-pill.is-reconnecting .header-online-dot {
+  background: #f59e0b;
+}
+
+.header-online-pill.is-offline {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #fecaca;
+}
+
+.header-online-pill.is-offline .header-online-dot {
+  background: #ef4444;
 }
 
 .header-user-chip {

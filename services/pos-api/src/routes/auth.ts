@@ -9,6 +9,7 @@ import { requireAuth, signToken } from '../middleware/auth.js';
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
+  rememberMe: z.boolean().optional().default(false),
 });
 
 export async function authRoutes(app: FastifyInstance) {
@@ -35,13 +36,16 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.status(500).send({ error: 'Store configuration missing' });
     }
 
-    const token = signToken({
-      userId: user.id,
-      storeId: user.storeId,
-      role: user.role,
-      name: user.name,
-      email: user.email,
-    });
+    const token = signToken(
+      {
+        userId: user.id,
+        storeId: user.storeId,
+        role: user.role,
+        name: user.name,
+        email: user.email,
+      },
+      parsed.data.rememberMe ? '7d' : '24h'
+    );
 
     return reply.send({
       token,
