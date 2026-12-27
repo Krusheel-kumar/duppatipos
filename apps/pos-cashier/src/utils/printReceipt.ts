@@ -63,6 +63,24 @@ export interface CustomerBillPrintData {
  */
 export function printHtmlViaHiddenIframe(htmlContent: string): void {
   try {
+    if (typeof window !== 'undefined') {
+      const desktopBridge = (window as unknown as {
+        desktopPos?: {
+          printHtml?: (html: string, opts?: { deviceName?: string; silent?: boolean }) => Promise<unknown>;
+        };
+      }).desktopPos;
+
+      if (desktopBridge?.printHtml) {
+        const savedPrinter =
+          typeof window !== 'undefined' ? window.localStorage.getItem('krunnex_pos_desktop_printer') || '' : '';
+        void desktopBridge.printHtml(htmlContent, {
+          deviceName: savedPrinter,
+          silent: true,
+        });
+        return;
+      }
+    }
+
     if (typeof document === 'undefined') return;
 
     let iframe = document.getElementById('krunnex-silent-print-frame') as HTMLIFrameElement | null;

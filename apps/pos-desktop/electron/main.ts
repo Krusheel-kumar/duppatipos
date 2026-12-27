@@ -1,0 +1,132 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { app, BrowserWindow, ipcMain } from 'electron';
+import { autoUpdater } from 'electron-updater';
+import { getSystemPrinters, printHtmlSilent, type PrintHtmlOptions } from './printerBridge';
+import { initLocalDb } from './sqliteDb';
+import {
+  createOfflineInvoice,
+  getLocalCategories,
+  getLocalProducts,
+  getLocalStore,
+  getSyncStats,
+  scanLocalBarcode,
+  type OfflineInvoiceRequest,
+} from './localService';
+import { runSyncCycle, startSyncWorker, stopSyncWorker, updateSyncConfig } from './syncWorker';
+
+let mainWindow: BrowserWindow | null = null;
+
+function resolveRendererUrl(): string | null {
+  const devUrl = process.env.POS_DEV_URL;
+  if (devUrl) return devUrl;
+  return null;
+}
+
+function resolveRendererHtml(): string {
+  const packagedPath = path.join(process.resourcesPath, 'app.asar', 'renderer', 'index.html');
+  if (fs.existsSync(packagedPath)) return packagedPath;
+  const localBuildPath = path.join(__dirname, '..', '..', 'pos-cashier', 'dist', 'index.html');
+  if (fs.existsSync(localBuildPath)) return localBuildPath;
+  return path.join(__dirname, '..', 'renderer', 'index.html');
+}
+
+async function createMainWindow(): Promise<void> {
+  await initLocalDb();
+
+  mainWindow = new BrowserWindow({
+    width: 1366,
+    height: 860,
+    minWidth: 1024,
+    minHeight: 700,
+    title: 'Duppati POS — Desktop Counter',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  mainWindow.maximize();
+
+  const devUrl = resolveRendererUrl();
+  if (devUrl) {
+    await mainWindow.loadURL(devUrl);
+  } else {
+    await mainWindow.loadFile(resolveRendererHtml());
+  }
+
+  startSyncWorker(mainWindow);
+
+  if (app.isPackaged) {
+    try {
+      autoUpdater.autoDownload = true;
+      autoUpdater.autoInstallOnAppQuit = true;
+      void autoUpdater.checkForUpdatesAndNotify();
+    } catch {
+      // Ignore update errors when offline
+    }
+  }
+
+  mainWindow.on('closed', () => {
+    stopSyncWorker();
+    mainWindow = null;
+  });
+}
+
+function registerIpcHandlers(): void {
+  ipcMain.handle('desktop:get-printers', async () => getSystemPrinters(mainWindow));
+
+  ipcMain.handle('desktop:print-html', async (_event, htmlContent: string, options?: PrintHtmlOptions) =>
+    printHtmlSilent(htmlContent, options)
+  );
+
+  ipcMain.handle('desktop:configure-sync', async (_event, config: { apiBaseUrl?: string; token?: string }) => {
+    updateSyncConfig(config);
+    if (config.token) {
+      void runSyncCycle(mainWindow);
+    }
+    return { ok: true };
+  });
+
+  ipcMain.handle('desktop:trigger-sync', async () => runSyncCycle(mainWindow));
+  ipcMain.handle('desktop:get-sync-stats', async () => getSyncStats());
+  ipcMain.handle('desktop:local-categories', async () => getLocalCategories());
+  ipcMain.handle('desktop:local-products', async () => getLocalProducts());
+  ipcMain.handle('desktop:local-store', async () => getLocalStore());
+  ipcMain.handle('desktop:local-scan-barcode', async (_event, barcode: string) => scanLocalBarcode(barcode));
+  ipcMain.handle('desktop:local-create-invoice', async (_event, payload: OfflineInvoiceRequest) =>
+    createOfflineInvoice(payload)
+  );
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  void app.whenReady().then(async () => {
+    registerIpcHandlers();
+    await createMainWindow();
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      void createMainWindow();
+    }
+  });
+}

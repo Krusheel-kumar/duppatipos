@@ -1,0 +1,27 @@
+{
+  "name": "@krunnex/pos-desktop",
+  "version": "1.0.0",
+  "author": "Krunnex Technologies",
+  "description": "Duppati POS — Windows Desktop Application (Offline-First SQLite + Silent Thermal Printing)",
+  "main": "dist-electron/main.js",
+  "private": true,
+  "scripts": {
+    "build:electron": "tsc -p tsconfig.json",
+    "build:renderer": "npm run build --prefix ../pos-cashier",
+    "build": "npm run build:renderer && npm run build:electron",
+    "dev": "npm run build:electron && electron .",
+    "pack": "npm run build && electron-builder --dir",
+    "dist:win": "npm run build && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9",
+    "sql.js": "^1.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/sql.js": "^1.4.9",
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.3"
+  }
+}

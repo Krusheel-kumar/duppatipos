@@ -1,0 +1,27 @@
+appId: com.krunnex.duppatipos
+productName: Duppati POS
+copyright: Copyright © 2026 Krunnex Technologies
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist-electron/**/*
+  - from: ../pos-cashier/dist
+    to: renderer
+  - from: node_modules/sql.js/dist/sql-wasm.wasm
+    to: dist-electron/sql-wasm.wasm
+asar: true
+win:
+  signAndEditExecutable: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Duppati-POS-Setup-${version}.exe
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Duppati POS
+  perMachine: false

@@ -269,6 +269,7 @@ export function App() {
     window.addEventListener('pos:session-expired', handleSessionExpired);
 
     void verifyHealth();
+    posApiClient.syncDesktopBridge();
     const healthTimer = setInterval(verifyHealth, 30000);
 
     return () => {

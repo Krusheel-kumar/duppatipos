@@ -109,47 +109,69 @@ export class PosApiClient {
    * Fetch active categories from backend: GET /api/v1/categories
    */
   public async getCategories(): Promise<ProductCategory[]> {
-    const res = await fetch(`${this.config.baseUrl}/api/v1/categories`, {
-      method: 'GET',
-      headers: this.getHeaders(),
-    });
+    try {
+      const res = await fetch(`${this.config.baseUrl}/api/v1/categories`, {
+        method: 'GET',
+        headers: this.getHeaders(),
+      });
 
-    if (res.status === 401 && this.getToken()) {
-      this.logout();
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pos:session-expired'));
+      if (res.status === 401 && this.getToken()) {
+        this.logout();
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pos:session-expired'));
+      }
+
+      if (!res.ok) {
+        throw new Error(`Failed to load categories: ${res.status} ${res.statusText}`);
+      }
+
+      return res.json();
+    } catch (err) {
+      const desktop = typeof window !== 'undefined' ? (window as unknown as { desktopPos?: { localGetCategories?: () => Promise<ProductCategory[]> } }).desktopPos : undefined;
+      if (desktop?.localGetCategories) {
+        const local = await desktop.localGetCategories();
+        if (local.length > 0) return local;
+      }
+      throw err;
     }
-
-    if (!res.ok) {
-      throw new Error(`Failed to load categories: ${res.status} ${res.statusText}`);
-    }
-
-    return res.json();
   }
 
   /**
    * Fetch products from backend: GET /api/v1/products
    */
   public async getProducts(categoryId?: string): Promise<Product[]> {
-    const url = new URL(`${this.config.baseUrl}/api/v1/products`);
-    if (categoryId && categoryId !== 'cat-all') {
-      url.searchParams.set('categoryId', categoryId);
+    try {
+      const url = new URL(`${this.config.baseUrl}/api/v1/products`);
+      if (categoryId && categoryId !== 'cat-all') {
+        url.searchParams.set('categoryId', categoryId);
+      }
+
+      const res = await fetch(url.toString(), {
+        method: 'GET',
+        headers: this.getHeaders(),
+      });
+
+      if (res.status === 401 && this.getToken()) {
+        this.logout();
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pos:session-expired'));
+      }
+
+      if (!res.ok) {
+        throw new Error(`Failed to load products: ${res.status} ${res.statusText}`);
+      }
+
+      return res.json();
+    } catch (err) {
+      const desktop = typeof window !== 'undefined' ? (window as unknown as { desktopPos?: { localGetProducts?: () => Promise<Product[]> } }).desktopPos : undefined;
+      if (desktop?.localGetProducts) {
+        const local = await desktop.localGetProducts();
+        if (local.length > 0) {
+          return categoryId && categoryId !== 'cat-all'
+            ? local.filter((p) => p.category?.id === categoryId)
+            : local;
+        }
+      }
+      throw err;
     }
-
-    const res = await fetch(url.toString(), {
-      method: 'GET',
-      headers: this.getHeaders(),
-    });
-
-    if (res.status === 401 && this.getToken()) {
-      this.logout();
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pos:session-expired'));
-    }
-
-    if (!res.ok) {
-      throw new Error(`Failed to load products: ${res.status} ${res.statusText}`);
-    }
-
-    return res.json();
   }
 
   /**
@@ -937,8 +959,20 @@ export class PosApiClient {
       window.localStorage.setItem('krunnex_pos_token', data.token);
       window.localStorage.setItem('krunnex_pos_user', JSON.stringify(data.user));
       window.localStorage.setItem('krunnex_pos_store', JSON.stringify(data.store));
+      this.syncDesktopBridge();
     }
     return data;
+  }
+
+  public syncDesktopBridge(): void {
+    if (typeof window === 'undefined') return;
+    const desktop = (window as unknown as {
+      desktopPos?: { configureSync?: (cfg: { apiBaseUrl: string; token: string }) => Promise<unknown> };
+    }).desktopPos;
+    const token = this.getToken();
+    if (desktop?.configureSync && token) {
+      void desktop.configureSync({ apiBaseUrl: this.config.baseUrl, token });
+    }
   }
 
   public async getRetailInvoices(signal?: AbortSignal): Promise<RetailInvoiceSummary[]> {
@@ -1011,6 +1045,10 @@ export class PosApiClient {
         signal: AbortSignal.timeout(20000),
       });
     } catch {
+      const desktop = typeof window !== 'undefined' ? (window as unknown as { desktopPos?: { localCreateInvoice?: (p: unknown) => Promise<unknown> } }).desktopPos : undefined;
+      if (desktop?.localCreateInvoice) {
+        return desktop.localCreateInvoice(payload) as Promise<never>;
+      }
       throw new RetailInvoiceSaveError('The invoice response was lost. Retry this same sale to check whether it was saved.', true);
     }
 
@@ -1100,15 +1138,48 @@ export class PosApiClient {
     product: { id: string; name: string; brand?: string; fabric?: string; hsnCode?: string; taxRate: number; mrp: number; basePrice: number };
     variant: { id: string; name: string; sizeLabel?: string; price: number; mrp: number; currentStock: number };
   }> {
-    const res = await fetch(`${this.config.baseUrl}/api/v1/barcodes/scan/${encodeURIComponent(code.trim())}`, {
-      method: 'GET',
-      headers: this.getHeaders(),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new BarcodeScanError(data.error || `Barcode scan failed (${res.status})`, res.status, data.code);
+    try {
+      const res = await fetch(`${this.config.baseUrl}/api/v1/barcodes/scan/${encodeURIComponent(code.trim())}`, {
+        method: 'GET',
+        headers: this.getHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new BarcodeScanError(data.error || `Barcode scan failed (${res.status})`, res.status, data.code);
+      }
+      return data;
+    } catch (err) {
+      if (err instanceof BarcodeScanError) throw err;
+      const desktop = typeof window !== 'undefined' ? (window as unknown as {
+        desktopPos?: {
+          localScanBarcode?: (c: string) => Promise<{
+            ok: boolean;
+            code?: string;
+            message?: string;
+            data?: {
+              product: { id: string; name: string; brand?: string; fabric?: string; hsnCode?: string; taxRate: number; mrp: number; basePrice: number };
+              variant: { id: string; name: string; sizeLabel?: string; price: number; mrp: number; currentStock: number };
+              barcodeUnitId: string | null;
+              scannedBarcode: string;
+            };
+          }>;
+        };
+      }).desktopPos : undefined;
+      if (desktop?.localScanBarcode) {
+        const local = await desktop.localScanBarcode(code);
+        if (!local.ok || !local.data) {
+          throw new BarcodeScanError(local.message || 'Barcode not found in local catalog', local.code === 'BARCODE_ALREADY_USED' ? 409 : 404, local.code);
+        }
+        return {
+          barcodeUnitId: local.data.barcodeUnitId || '',
+          barcode: local.data.scannedBarcode,
+          status: 'AVAILABLE',
+          product: local.data.product,
+          variant: local.data.variant,
+        };
+      }
+      throw err;
     }
-    return data;
   }
 
   public async editBarcode(barcodeUnitId: string, barcode: string) {
