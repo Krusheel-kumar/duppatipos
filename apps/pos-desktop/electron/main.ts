@@ -78,7 +78,12 @@ async function createMainWindow(): Promise<void> {
 
 function registerIpcHandlers(): void {
   ipcMain.handle('desktop:check-health', async (_event, baseUrl?: string) => {
-    const target = (baseUrl || 'https://duppati-pos-production.up.railway.app').replace(/\/+$/, '');
+    const raw = (baseUrl || '').trim();
+    const target = (
+      !raw || raw.includes('localhost')
+        ? 'https://duppati-pos-production.up.railway.app'
+        : raw
+    ).replace(/\/+$/, '');
     try {
       const res = await fetch(`${target}/api/v1/health`, {
         method: 'GET',

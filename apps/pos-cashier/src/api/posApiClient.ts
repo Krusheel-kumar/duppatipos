@@ -65,7 +65,8 @@ export class PosApiClient {
   constructor(config?: Partial<PosApiConfig>) {
     const isDesktop =
       typeof window !== 'undefined' &&
-      Boolean((window as unknown as { desktopPos?: { isDesktop?: boolean } }).desktopPos?.isDesktop);
+      (window.location.protocol === 'file:' ||
+        Boolean((window as unknown as { desktopPos?: { isDesktop?: boolean } }).desktopPos?.isDesktop));
     const envBaseUrl = (config?.baseUrl || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080')
       .trim()
       .replace(/\/+$/, '');
