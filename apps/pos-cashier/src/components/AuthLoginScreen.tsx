@@ -216,6 +216,9 @@ export const AuthLoginScreen: React.FC<AuthLoginScreenProps> = ({
               : 'Offline — Check Store Wi-Fi'}
           </span>
         </div>
+        <div style={{ textAlign: 'center', marginTop: '6px', fontSize: '0.7rem', color: '#94a3b8' }}>
+          {posApiClient.getConfig().baseUrl.replace(/^https?:\/\//, '')}
+        </div>
       </div>
     </div>
   );

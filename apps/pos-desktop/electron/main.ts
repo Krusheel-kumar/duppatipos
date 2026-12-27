@@ -134,6 +134,44 @@ function registerIpcHandlers(): void {
     }
   });
 
+  ipcMain.handle(
+    'desktop:api-login',
+    async (_event, payload: { baseUrl?: string; email: string; password: string; rememberMe?: boolean }) => {
+      const raw = (payload.baseUrl || '').trim();
+      const target = (
+        !raw || raw.includes('localhost')
+          ? 'https://duppati-pos-production.up.railway.app'
+          : raw
+      ).replace(/\/+$/, '');
+      const url = `${target}/api/v1/auth/login`;
+      const body = JSON.stringify({
+        email: payload.email,
+        password: payload.password,
+        rememberMe: payload.rememberMe ?? true,
+      });
+      const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+      try {
+        const res = await net.fetch(url, { method: 'POST', headers, body });
+        const data = await res.json().catch(() => ({}));
+        return { ok: res.ok, status: res.status, data };
+      } catch (err) {
+        try {
+          const res = await fetch(url, { method: 'POST', headers, body });
+          const data = await res.json().catch(() => ({}));
+          return { ok: res.ok, status: res.status, data };
+        } catch (err2) {
+          return {
+            ok: false,
+            status: 0,
+            data: {
+              error: `Desktop network error (${err2 instanceof Error ? err2.message : err instanceof Error ? err.message : 'unreachable'})`,
+            },
+          };
+        }
+      }
+    }
+  );
+
   ipcMain.handle('desktop:get-printers', async () => getSystemPrinters(mainWindow));
 
   ipcMain.handle('desktop:print-html', async (_event, htmlContent: string, options?: PrintHtmlOptions) =>

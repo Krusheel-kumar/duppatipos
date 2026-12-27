@@ -953,18 +953,61 @@ export class PosApiClient {
       receiptOptions?: Record<string, unknown>;
     };
   }> {
-    const res = await fetch(`${this.config.baseUrl}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ email, password, rememberMe }),
-    });
+    const desktop =
+      typeof window !== 'undefined'
+        ? (window as unknown as {
+            desktopPos?: {
+              apiLogin?: (p: { baseUrl?: string; email: string; password: string; rememberMe?: boolean }) => Promise<{
+                ok: boolean;
+                status: number;
+                data: Record<string, unknown>;
+              }>;
+            };
+          }).desktopPos
+        : undefined;
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `Login failed (${res.status})`);
+    let data: {
+      token: string;
+      user: { id: string; name: string; email: string; role: 'admin' | 'cashier' };
+      store: {
+        id: string;
+        name: string;
+        address: string;
+        gstin: string;
+        phone: string;
+        receiptTitle?: string;
+        receiptFooter?: string;
+        receiptLogoUrl?: string;
+        receiptOptions?: Record<string, unknown>;
+      };
+      error?: string;
+    };
+
+    if (desktop?.apiLogin) {
+      const result = await desktop.apiLogin({
+        baseUrl: this.config.baseUrl,
+        email,
+        password,
+        rememberMe,
+      });
+      if (!result.ok) {
+        throw new Error((result.data?.error as string) || `Login failed (${result.status})`);
+      }
+      data = result.data as typeof data;
+    } else {
+      const res = await fetch(`${this.config.baseUrl}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ email, password, rememberMe }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `Login failed (${res.status})`);
+      }
+
+      data = await res.json();
     }
-
-    const data = await res.json();
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('krunnex_pos_token', data.token);
       window.localStorage.setItem('krunnex_pos_user', JSON.stringify(data.user));
