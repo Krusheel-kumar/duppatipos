@@ -31,6 +31,14 @@ function resolveRendererHtml(): string {
   return path.join(__dirname, '..', 'renderer', 'index.html');
 }
 
+function resolveAppIcon(): string | undefined {
+  const packagedIcon = path.join(process.resourcesPath, 'app.asar', 'build', 'icon.png');
+  if (fs.existsSync(packagedIcon)) return packagedIcon;
+  const localIcon = path.join(__dirname, '..', 'build', 'icon.png');
+  if (fs.existsSync(localIcon)) return localIcon;
+  return undefined;
+}
+
 async function createMainWindow(): Promise<void> {
   await initLocalDb();
 
@@ -40,6 +48,7 @@ async function createMainWindow(): Promise<void> {
     minWidth: 1024,
     minHeight: 700,
     title: 'Duppati POS — Desktop Counter',
+    icon: resolveAppIcon(),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
