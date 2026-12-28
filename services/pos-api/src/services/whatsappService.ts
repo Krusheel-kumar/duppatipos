@@ -1,4 +1,38 @@
+import crypto from 'node:crypto';
 import { env } from '../config/env.js';
+
+export function createSignedBillToken(invoiceNumber: string): string {
+  const encodedInv = Buffer.from(invoiceNumber, 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', env.JWT_SECRET)
+    .update(invoiceNumber)
+    .digest('base64url')
+    .slice(0, 16);
+  return `${encodedInv}.${sig}`;
+}
+
+export function verifySignedBillToken(tokenOrInvoice: string): string | null {
+  const trimmed = String(tokenOrInvoice || '').trim();
+  if (!trimmed.includes('.')) return null;
+  const [encodedInv, providedSig] = trimmed.split('.');
+  if (!encodedInv || !providedSig) return null;
+  try {
+    const invoiceNumber = Buffer.from(encodedInv, 'base64url').toString('utf8');
+    const expectedSig = crypto
+      .createHmac('sha256', env.JWT_SECRET)
+      .update(invoiceNumber)
+      .digest('base64url')
+      .slice(0, 16);
+    const a = Buffer.from(providedSig, 'utf8');
+    const b = Buffer.from(expectedSig, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return null;
+    }
+    return invoiceNumber;
+  } catch {
+    return null;
+  }
+}
 
 export interface CustomerBillWhatsAppInput {
   customerName?: string | null;
@@ -57,7 +91,8 @@ export async function sendCustomerDigitalBillWhatsApp(
   }
 
   const publicBase = env.PUBLIC_POS_URL.replace(/\/+$/, '');
-  const billUrl = `${publicBase}/?bill=${encodeURIComponent(input.invoiceNumber)}`;
+  const signedToken = createSignedBillToken(input.invoiceNumber);
+  const billUrl = `${publicBase}/b/${signedToken}`;
 
   const templatePayload: Record<string, unknown> = {
     name: env.MSG91_WA_CUSTOMER_TEMPLATE || 'customer_bill',

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import QRCode from 'qrcode';
 import { generateBarcodeSvg } from '../utils/barcode';
 import { IconPrinter, IconWhatsApp, IconCheckCircle } from './icons';
+import { posApiClient } from '../api/posApiClient';
 
 export interface DigitalBillItem {
   name: string;
@@ -34,6 +35,7 @@ export interface DigitalBillData {
 interface DigitalBillViewProps {
   onBackToPos?: () => void;
   initialData?: DigitalBillData | null;
+  isPublicView?: boolean;
 }
 
 // Fallback high-end demo bill if URL contains no parameters
@@ -73,8 +75,10 @@ const DEFAULT_DEMO_BILL: DigitalBillData = {
   paymentRef: 'UPI/HDFC/63910284',
 };
 
-export const DigitalBillView: React.FC<DigitalBillViewProps> = ({ onBackToPos, initialData }) => {
+export const DigitalBillView: React.FC<DigitalBillViewProps> = ({ onBackToPos, initialData, isPublicView = false }) => {
   const [bill, setBill] = useState<DigitalBillData>(initialData || DEFAULT_DEMO_BILL);
+  const [isLoadingBill, setIsLoadingBill] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const billContainerRef = useRef<HTMLDivElement>(null);
@@ -82,19 +86,20 @@ export const DigitalBillView: React.FC<DigitalBillViewProps> = ({ onBackToPos, i
   useEffect(() => {
     if (initialData) {
       setBill(initialData);
+      setLoadError(null);
       return;
     }
 
-    // Try reading from URL query string
+    // Try reading from URL query string or /b/<token> path
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const encodedData = params.get('data');
-      let billId = params.get('id') || params.get('bill');
+      let billId = params.get('id') || params.get('bill') || params.get('b');
 
-      // Also extract ID from path segments: e.g. /invoice/INV-2026-4771 or /bill/INV-2026-4771
+      // Extract ID/token from path segments: e.g. /b/<token>, /invoice/INV-..., /bill/INV-...
       if (!billId && window.location.pathname) {
         const segments = window.location.pathname.split('/').filter(Boolean);
-        if (segments.length >= 2 && (segments[0] === 'invoice' || segments[0] === 'bill')) {
+        if (segments.length >= 2 && (segments[0] === 'b' || segments[0] === 'invoice' || segments[0] === 'bill')) {
           billId = segments[1];
         }
       }
@@ -106,7 +111,6 @@ export const DigitalBillView: React.FC<DigitalBillViewProps> = ({ onBackToPos, i
           setBill(parsed);
           return;
         } catch {
-          // If atob fails, try plain JSON decodeURIComponent
           try {
             const parsed = JSON.parse(decodeURIComponent(encodedData));
             setBill(parsed);
@@ -118,7 +122,6 @@ export const DigitalBillView: React.FC<DigitalBillViewProps> = ({ onBackToPos, i
       }
 
       if (billId) {
-        // Try reading from localStorage
         const stored = localStorage.getItem(`krunnex_bill_${billId}`);
         if (stored) {
           try {
@@ -128,12 +131,63 @@ export const DigitalBillView: React.FC<DigitalBillViewProps> = ({ onBackToPos, i
             console.error('Failed to parse stored bill', e);
           }
         }
-        // Fallback: adapt invoice number so the requested bill is cleanly displayed
-        setBill((prev) => ({
-          ...prev,
-          invoiceNumber: billId!,
-          orderNumber: billId!,
-        }));
+
+        let cancelled = false;
+        setIsLoadingBill(true);
+        setLoadError(null);
+
+        const baseUrl = posApiClient.getConfig().baseUrl.replace(/\/+$/, '');
+        fetch(`${baseUrl}/api/v1/public/bills/${encodeURIComponent(billId)}`)
+          .then(async (res) => {
+            if (!res.ok) {
+              const errBody = await res.json().catch(() => ({}));
+              throw new Error(errBody.error || `Unable to load bill (${res.status})`);
+            }
+            return res.json();
+          })
+          .then((payload) => {
+            if (cancelled || !payload?.invoice) return;
+            const inv = payload.invoice;
+            const st = payload.store || {};
+            setBill({
+              invoiceNumber: inv.invoiceNumber,
+              orderNumber: inv.invoiceNumber,
+              createdAt: inv.createdAt,
+              storeName: st.name || 'DUPPATI',
+              storeAddress: st.address || '',
+              storeGstin: st.gstin || '',
+              storePhone: st.phone || '',
+              customerName: inv.customerName || 'Walk-in Guest',
+              customerPhone: inv.customerPhone || '',
+              items: Array.isArray(inv.items)
+                ? inv.items.map((it: Record<string, unknown>) => ({
+                    name: String(it.itemName || it.name || 'Item'),
+                    variantName: String(it.variantName || ''),
+                    hsnCode: String(it.hsnCode || ''),
+                    quantity: Number(it.quantity || 1),
+                    unitPrice: Number(it.unitPrice || 0),
+                    lineTotal: Number(it.lineTotal || 0),
+                  }))
+                : [],
+              subtotal: Number(inv.subtotal || 0),
+              taxAmount: Number(inv.taxAmount || 0),
+              discountAmount: Number(inv.discountAmount || 0),
+              totalAmount: Number(inv.totalAmount || 0),
+              paymentMode: Array.isArray(inv.payments) && inv.payments[0]?.method ? String(inv.payments[0].method) : 'PAID',
+            });
+          })
+          .catch((err) => {
+            if (!cancelled) {
+              setLoadError(err instanceof Error ? err.message : 'Unable to load this digital bill.');
+            }
+          })
+          .finally(() => {
+            if (!cancelled) setIsLoadingBill(false);
+          });
+
+        return () => {
+          cancelled = true;
+        };
       }
     }
   }, [initialData]);
@@ -229,26 +283,32 @@ ${window.location.href}
         }}
         className="no-print"
       >
-        <button
-          type="button"
-          onClick={onBackToPos || (() => { window.location.href = '/'; })}
-          style={{
-            background: 'rgba(255, 255, 255, 0.1)',
-            color: '#f8fafc',
-            border: '1px solid rgba(255, 255, 255, 0.2)',
-            padding: '7px 14px',
-            borderRadius: '8px',
-            fontSize: '0.8rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <span>←</span>
-          <span>Back to POS</span>
-        </button>
+        {!isPublicView ? (
+          <button
+            type="button"
+            onClick={onBackToPos || (() => { window.location.href = '/'; })}
+            style={{
+              background: 'rgba(255, 255, 255, 0.1)',
+              color: '#f8fafc',
+              border: '1px solid rgba(255, 255, 255, 0.2)',
+              padding: '7px 14px',
+              borderRadius: '8px',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <span>←</span>
+            <span>Back to POS</span>
+          </button>
+        ) : (
+          <div style={{ color: '#f8fafc', fontSize: '0.86rem', fontWeight: 700 }}>
+            {bill.storeName} • Digital Tax Invoice
+          </div>
+        )}
 
         <div style={{ display: 'flex', gap: '8px' }}>
           <button
@@ -292,6 +352,37 @@ ${window.location.href}
       </div>
 
       {/* Main Luxury Digital Receipt Card */}
+      {isLoadingBill ? (
+        <div
+          style={{
+            width: '100%',
+            maxWidth: '480px',
+            background: '#ffffff',
+            borderRadius: '16px',
+            padding: '32px',
+            textAlign: 'center',
+            color: '#475569',
+            fontWeight: 600,
+          }}
+        >
+          Loading your Digital Tax Invoice...
+        </div>
+      ) : loadError ? (
+        <div
+          style={{
+            width: '100%',
+            maxWidth: '480px',
+            background: '#ffffff',
+            borderRadius: '16px',
+            padding: '32px',
+            textAlign: 'center',
+            color: '#b91c1c',
+            fontWeight: 600,
+          }}
+        >
+          {loadError}
+        </div>
+      ) : (
       <div
         ref={billContainerRef}
         id="digital-receipt-card"
@@ -625,6 +716,7 @@ ${window.location.href}
           </button>
         </div>
       </div>
+      )}
 
       {/* Print Stylesheet */}
       <style>{`

@@ -66,13 +66,9 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
       )
       .join('\n');
 
-    const baseOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://krunnex-pos.vercel.app';
+    const baseOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://duppatipos.krunnex.in';
     const invNum = data.invoiceNumber || data.orderNumber;
-    let liveBillUrl = `${baseOrigin}/bill?id=${invNum}`;
-    try {
-      const enc = btoa(encodeURIComponent(JSON.stringify(data)));
-      liveBillUrl = `${baseOrigin}/bill?id=${invNum}&data=${enc}`;
-    } catch {}
+    const liveBillUrl = `${baseOrigin}/bill?id=${encodeURIComponent(invNum)}`;
 
     const msg = `✨ *DUPPATI - DIGITAL BILL*
 Invoice: #${invNum}

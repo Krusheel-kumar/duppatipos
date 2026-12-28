@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.js';
-import { sendCustomerDigitalBillWhatsApp } from '../services/whatsappService.js';
+import { sendCustomerDigitalBillWhatsApp, verifySignedBillToken } from '../services/whatsappService.js';
 import {
   barcodeUnits,
   customers,
@@ -590,8 +590,12 @@ export async function invoiceRoutes(app: FastifyInstance) {
   });
 
   app.get('/api/v1/public/bills/:invoiceNumber', async (request, reply) => {
-    const { invoiceNumber } = request.params as { invoiceNumber: string };
-    const [inv] = await db.select().from(invoices).where(eq(invoices.invoiceNumber, invoiceNumber)).limit(1);
+    const { invoiceNumber: rawTokenOrInv } = request.params as { invoiceNumber: string };
+    const verifiedInvoiceNumber = verifySignedBillToken(rawTokenOrInv);
+    if (!verifiedInvoiceNumber) {
+      return reply.status(403).send({ error: 'Invalid or unauthorized digital bill link' });
+    }
+    const [inv] = await db.select().from(invoices).where(eq(invoices.invoiceNumber, verifiedInvoiceNumber)).limit(1);
     if (!inv) return reply.status(404).send({ error: 'Digital bill not found' });
 
     const items = await db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, inv.id));

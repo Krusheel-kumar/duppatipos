@@ -1088,9 +1088,14 @@ export function App() {
   }
 
   const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-  if (currentPath.startsWith('/bill') || currentPath.startsWith('/invoice') || Boolean(searchParams?.get('bill'))) {
+  const isPublicBillLink =
+    currentPath.startsWith('/b/') ||
+    Boolean(searchParams?.get('bill')) ||
+    Boolean(searchParams?.get('b'));
+  if (currentPath.startsWith('/bill') || currentPath.startsWith('/invoice') || isPublicBillLink) {
     return (
       <DigitalBillView
+        isPublicView={isPublicBillLink}
         onBackToPos={() => {
           window.history.pushState({}, '', '/');
           setCurrentPath('/');
