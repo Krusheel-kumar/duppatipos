@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import http from 'node:http';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, net } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { getSystemPrinters, printHtmlSilent, type PrintHtmlOptions } from './printerBridge';
 import { initLocalDb } from './sqliteDb';
@@ -151,12 +151,22 @@ function registerIpcHandlers(): void {
   ipcMain.handle('desktop:check-health', async (_event, baseUrl?: string) => {
     const raw = (baseUrl || '').trim();
     const target = (
-      !raw || raw.includes('localhost')
+      !raw || raw.includes('localhost') || raw.includes('up.railway.app')
         ? 'https://duppatipos.krunnex.in'
         : raw
     ).replace(/\/+$/, '');
+    const healthUrl = `${target}/api/v1/health`;
     try {
-      const res = await nodeHttpRequest(`${target}/api/v1/health`, { method: 'GET', timeoutMs: 10000 });
+      const res = await Promise.race([
+        net.fetch(healthUrl, { method: 'GET' }),
+        new Promise<Response>((_, reject) => setTimeout(() => reject(new Error('Timeout')), 10000)),
+      ]);
+      if (res.ok) return true;
+    } catch {
+      // Fallback to Node https below
+    }
+    try {
+      const res = await nodeHttpRequest(healthUrl, { method: 'GET', timeoutMs: 10000 });
       return res.ok;
     } catch {
       return false;
@@ -168,8 +178,8 @@ function registerIpcHandlers(): void {
     async (_event, payload: { baseUrl?: string; email: string; password: string; rememberMe?: boolean }) => {
       const raw = (payload.baseUrl || '').trim();
       const target = (
-        !raw || raw.includes('localhost')
-          ? 'https://duppati-pos-production.up.railway.app'
+        !raw || raw.includes('localhost') || raw.includes('up.railway.app')
+          ? 'https://duppatipos.krunnex.in'
           : raw
       ).replace(/\/+$/, '');
       const url = `${target}/api/v1/auth/login`;
@@ -181,25 +191,38 @@ function registerIpcHandlers(): void {
       const headers = {
         'Content-Type': 'application/json',
         Accept: 'application/json',
-        'Content-Length': String(Buffer.byteLength(body)),
       };
       try {
-        const res = await nodeHttpRequest(url, { method: 'POST', headers, body, timeoutMs: 15000 });
-        let data: Record<string, unknown> = {};
-        try {
-          data = JSON.parse(res.text) as Record<string, unknown>;
-        } catch {
-          data = {};
-        }
+        const res = await Promise.race([
+          net.fetch(url, { method: 'POST', headers, body }),
+          new Promise<Response>((_, reject) => setTimeout(() => reject(new Error('Timeout')), 15000)),
+        ]);
+        const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
         return { ok: res.ok, status: res.status, data };
-      } catch (err) {
-        return {
-          ok: false,
-          status: 0,
-          data: {
-            error: `Desktop network error (${err instanceof Error ? err.message : 'unreachable'})`,
-          },
-        };
+      } catch (err1) {
+        try {
+          const res = await nodeHttpRequest(url, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Length': String(Buffer.byteLength(body)) },
+            body,
+            timeoutMs: 15000,
+          });
+          let data: Record<string, unknown> = {};
+          try {
+            data = JSON.parse(res.text) as Record<string, unknown>;
+          } catch {
+            data = {};
+          }
+          return { ok: res.ok, status: res.status, data };
+        } catch (err2) {
+          return {
+            ok: false,
+            status: 0,
+            data: {
+              error: `Desktop network error (${err2 instanceof Error ? err2.message : err1 instanceof Error ? err1.message : 'unreachable'})`,
+            },
+          };
+        }
       }
     }
   );
