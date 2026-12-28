@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { generateBarcodeSvg } from '../utils/barcode';
 import { IconPrinter, IconWhatsApp, IconCheckCircle } from './icons';
 import { posApiClient } from '../api/posApiClient';
+import { downloadDigitalBillPdf } from '../utils/generateInvoicePdf';
 
 export interface DigitalBillItem {
   name: string;
@@ -21,6 +22,9 @@ export interface DigitalBillData {
   storeAddress: string;
   storeGstin: string;
   storePhone: string;
+  storeLogoUrl?: string;
+  receiptTitle?: string;
+  receiptFooter?: string;
   customerName?: string;
   customerPhone?: string;
   items: DigitalBillItem[];
@@ -157,6 +161,9 @@ export const DigitalBillView: React.FC<DigitalBillViewProps> = ({ onBackToPos, i
               storeAddress: st.address || '',
               storeGstin: st.gstin || '',
               storePhone: st.phone || '',
+              storeLogoUrl: st.receiptLogoUrl || '',
+              receiptTitle: st.receiptTitle || 'TAX INVOICE',
+              receiptFooter: st.receiptFooter || '',
               customerName: inv.customerName || 'Walk-in Guest',
               customerPhone: inv.customerPhone || '',
               items: Array.isArray(inv.items)
@@ -213,8 +220,19 @@ export const DigitalBillView: React.FC<DigitalBillViewProps> = ({ onBackToPos, i
 
   const barcodeSvg = generateBarcodeSvg(bill.invoiceNumber, 1.3, 34);
 
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
+
   const handlePrintPdf = () => {
     window.print();
+  };
+
+  const handleDownloadPdf = async () => {
+    try {
+      setIsDownloadingPdf(true);
+      await downloadDigitalBillPdf(bill, dateFormatted, timeFormatted, qrDataUrl);
+    } finally {
+      setIsDownloadingPdf(false);
+    }
   };
 
   const handleShareWhatsApp = () => {
@@ -407,16 +425,27 @@ ${window.location.href}
         {/* Store Luxury Header */}
         <div
           style={{
-            padding: '24px 20px 18px 20px',
+            padding: '26px 20px 18px 20px',
             textAlign: 'center',
-            borderBottom: '1px dashed #cbd5e1',
-            background: '#fafbfc',
+            borderBottom: '1px solid #e2e8f0',
+            background: 'linear-gradient(180deg, #f8fafc 0%, #ffffff 100%)',
           }}
         >
+          <img
+            src={bill.storeLogoUrl || './krunnex-pos-logo.png'}
+            alt={bill.storeName}
+            style={{
+              height: '46px',
+              maxWidth: '180px',
+              objectFit: 'contain',
+              margin: '0 auto 12px auto',
+              display: 'block',
+            }}
+          />
           <div
             style={{
               display: 'inline-block',
-              background: '#000000',
+              background: '#0f172a',
               color: '#ffffff',
               border: 'none',
               padding: '4px 12px',
@@ -663,46 +692,71 @@ ${window.location.href}
           style={{
             background: '#f8fafc',
             borderTop: '1px solid #e2e8f0',
-            padding: '14px 20px',
+            padding: '14px 16px',
             display: 'flex',
-            gap: '10px',
+            gap: '8px',
+            flexWrap: 'wrap',
           }}
           className="no-print"
         >
           <button
             type="button"
-            onClick={handlePrintPdf}
+            onClick={handleDownloadPdf}
+            disabled={isDownloadingPdf}
             style={{
-              flex: 1,
+              flex: '1 1 140px',
               background: '#0f172a',
               color: '#ffffff',
               border: 'none',
-              padding: '11px',
-              borderRadius: '8px',
-              fontSize: '0.85rem',
+              padding: '11px 12px',
+              borderRadius: '10px',
+              fontSize: '0.84rem',
               fontWeight: 700,
-              cursor: 'pointer',
+              cursor: isDownloadingPdf ? 'wait' : 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '6px',
             }}
           >
-            <IconPrinter size={16} />
-            <span>Print / Save PDF</span>
+            <span>⬇</span>
+            <span>{isDownloadingPdf ? 'Saving PDF...' : 'Download PDF'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePrintPdf}
+            title="Print Invoice"
+            style={{
+              background: '#ffffff',
+              color: '#0f172a',
+              border: '1px solid #cbd5e1',
+              padding: '11px 12px',
+              borderRadius: '10px',
+              fontSize: '0.84rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '5px',
+            }}
+          >
+            <IconPrinter size={15} />
+            <span>Print</span>
           </button>
 
           <button
             type="button"
             onClick={handleShareWhatsApp}
             style={{
-              flex: 1,
-              background: '#25d366',
+              flex: '1 1 140px',
+              background: '#16a34a',
               color: '#ffffff',
               border: 'none',
-              padding: '11px',
-              borderRadius: '8px',
-              fontSize: '0.85rem',
+              padding: '11px 12px',
+              borderRadius: '10px',
+              fontSize: '0.84rem',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'flex',

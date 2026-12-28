@@ -42,7 +42,7 @@ describe('DigitalBillView Component (Mobile Digital Tax Invoice)', () => {
   it('renders WhatsApp and PDF download actions', () => {
     render(<DigitalBillView initialData={mockBill} />);
 
-    expect(screen.getByText(/Print \/ Save PDF/i)).toBeInTheDocument();
+    expect(screen.getByText(/Download PDF/i)).toBeInTheDocument();
     expect(screen.getByText(/Send to WhatsApp/i)).toBeInTheDocument();
   });
 });
