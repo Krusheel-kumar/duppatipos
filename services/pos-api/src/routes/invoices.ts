@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.js';
+import { sendCustomerDigitalBillWhatsApp } from '../services/whatsappService.js';
 import {
   barcodeUnits,
   customers,
@@ -387,6 +388,17 @@ export async function invoiceRoutes(app: FastifyInstance) {
         };
       });
 
+      if (result.invoice.customerPhone) {
+        void sendCustomerDigitalBillWhatsApp({
+          customerName: result.invoice.customerName,
+          customerPhone: result.invoice.customerPhone,
+          storeName: result.store?.name || 'Duppati',
+          invoiceNumber: result.invoice.invoiceNumber,
+          createdAt: result.invoice.createdAt,
+          totalAmount: result.invoice.totalAmount,
+        });
+      }
+
       return reply.status(201).send(result);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to create invoice';
@@ -617,6 +629,39 @@ export async function invoiceRoutes(app: FastifyInstance) {
         payments: pays.map((p) => ({ method: p.method, amount: Number(p.amount) })),
       },
     };
+  });
+
+  app.post('/api/v1/invoices/:invoiceNumber/whatsapp', { preHandler: [requireAuth] }, async (request, reply) => {
+    const { invoiceNumber } = request.params as { invoiceNumber: string };
+    const body = (request.body as { phone?: string; customerName?: string } | undefined) || {};
+    const storeId = request.authUser!.storeId;
+
+    const [inv] = await db
+      .select()
+      .from(invoices)
+      .where(and(eq(invoices.storeId, storeId), eq(invoices.invoiceNumber, invoiceNumber)))
+      .limit(1);
+    if (!inv) return reply.status(404).send({ error: 'Invoice not found' });
+
+    const [store] = await db.select().from(stores).where(eq(stores.id, storeId)).limit(1);
+    const targetPhone = body.phone || inv.customerPhone;
+    const sendResult = await sendCustomerDigitalBillWhatsApp({
+      customerName: body.customerName || inv.customerName,
+      customerPhone: targetPhone,
+      storeName: store?.name || 'Duppati',
+      invoiceNumber: inv.invoiceNumber,
+      createdAt: inv.createdAt,
+      totalAmount: Number(inv.totalAmount),
+    });
+
+    if (!sendResult.sent) {
+      return reply.status(sendResult.skipped ? 400 : 502).send({
+        error: sendResult.reason || 'Failed to send WhatsApp digital bill',
+        ...sendResult,
+      });
+    }
+
+    return { ok: true, invoiceNumber: inv.invoiceNumber };
   });
 
   // Hold / Park Bill Endpoints

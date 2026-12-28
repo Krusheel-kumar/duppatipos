@@ -1087,7 +1087,8 @@ export function App() {
     );
   }
 
-  if (currentPath.startsWith('/bill') || currentPath.startsWith('/invoice')) {
+  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  if (currentPath.startsWith('/bill') || currentPath.startsWith('/invoice') || Boolean(searchParams?.get('bill'))) {
     return (
       <DigitalBillView
         onBackToPos={() => {
@@ -1099,7 +1100,6 @@ export function App() {
   }
 
   // Dedicated Mobile Handheld Barcode Scanner App View
-  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   const isMobileScannerMode =
     (searchParams && searchParams.get('mode') === 'mobile-scanner') ||
     currentPath === '/scanner' ||

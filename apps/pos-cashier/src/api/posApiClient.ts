@@ -1045,6 +1045,19 @@ export class PosApiClient {
     return res.json();
   }
 
+  public async sendWhatsAppBill(invoiceNumber: string, phone?: string, customerName?: string): Promise<{ ok: boolean }> {
+    const res = await fetch(`${this.config.baseUrl}/api/v1/invoices/${encodeURIComponent(invoiceNumber)}/whatsapp`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ phone, customerName }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `WhatsApp send failed (${res.status})`);
+    }
+    return data;
+  }
+
   public async createInvoice(payload: {
     requestId?: string;
     customerName?: string;

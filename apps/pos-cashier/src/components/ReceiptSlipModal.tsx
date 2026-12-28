@@ -11,6 +11,7 @@ import {
   pairWebSerialPrinter,
 } from '../services/thermalPrinterService';
 import { IconPrinter, IconWhatsApp, IconCheckCircle } from './icons';
+import { posApiClient } from '../api/posApiClient';
 
 interface ReceiptSlipModalProps {
   isOpen: boolean;
@@ -42,10 +43,21 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
     ? new Date(data.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-  // 1-Click WhatsApp Send
-  const handleWhatsAppShare = () => {
+  // 1-Click WhatsApp Send (uses MSG91 API when customer phone is entered, falls back to wa.me)
+  const handleWhatsAppShare = async () => {
     const phone = customerPhone.replace(/\D/g, '');
     const cleanPhone = phone.length === 10 ? `91${phone}` : phone;
+
+    if (cleanPhone && data.invoiceNumber) {
+      try {
+        setUsbStatus('Sending WhatsApp Digital Bill...');
+        await posApiClient.sendWhatsAppBill(data.invoiceNumber, cleanPhone, data.customerName);
+        setUsbStatus(`✓ WhatsApp Digital Bill sent to +${cleanPhone}`);
+        return;
+      } catch {
+        // Fall back to wa.me share below if MSG91/network fails
+      }
+    }
 
     const itemsSummary = data.items
       .map(
