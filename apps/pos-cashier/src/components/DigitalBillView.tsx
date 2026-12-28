@@ -280,7 +280,7 @@ ${window.location.href}
     <div
       style={{
         minHeight: '100vh',
-        background: '#090d16',
+        background: '#f4f4f5',
         color: '#0f172a',
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         padding: '24px 12px 60px 12px',
@@ -289,15 +289,15 @@ ${window.location.href}
         alignItems: 'center',
       }}
     >
-      {/* Top Mobile Bar */}
+      {/* Top Utility Bar */}
       <div
         style={{
           width: '100%',
-          maxWidth: '480px',
+          maxWidth: '520px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          marginBottom: '16px',
+          marginBottom: '14px',
         }}
         className="no-print"
       >
@@ -306,13 +306,13 @@ ${window.location.href}
             type="button"
             onClick={onBackToPos || (() => { window.location.href = '/'; })}
             style={{
-              background: 'rgba(255, 255, 255, 0.1)',
-              color: '#f8fafc',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
+              background: '#ffffff',
+              color: '#334155',
+              border: '1px solid #e2e8f0',
               padding: '7px 14px',
               borderRadius: '8px',
               fontSize: '0.8rem',
-              fontWeight: 700,
+              fontWeight: 600,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -323,8 +323,8 @@ ${window.location.href}
             <span>Back to POS</span>
           </button>
         ) : (
-          <div style={{ color: '#f8fafc', fontSize: '0.86rem', fontWeight: 700 }}>
-            {bill.storeName} • Digital Tax Invoice
+          <div style={{ color: '#475569', fontSize: '0.82rem', fontWeight: 600 }}>
+            Digital Tax Invoice
           </div>
         )}
 
@@ -333,38 +333,18 @@ ${window.location.href}
             type="button"
             onClick={handleCopyLink}
             style={{
-              background: copiedLink ? '#059669' : 'rgba(255, 255, 255, 0.12)',
-              color: '#ffffff',
-              border: 'none',
+              background: copiedLink ? '#ecfdf5' : '#ffffff',
+              color: copiedLink ? '#047857' : '#334155',
+              border: `1px solid ${copiedLink ? '#a7f3d0' : '#e2e8f0'}`,
               padding: '7px 12px',
               borderRadius: '8px',
               fontSize: '0.78rem',
-              fontWeight: 700,
+              fontWeight: 600,
               cursor: 'pointer',
               transition: 'all 0.2s ease',
             }}
           >
-            {copiedLink ? '✓ Copied!' : '🔗 Copy Link'}
-          </button>
-          <button
-            type="button"
-            onClick={handleShareWhatsApp}
-            style={{
-              background: '#25d366',
-              color: '#ffffff',
-              border: 'none',
-              padding: '7px 12px',
-              borderRadius: '8px',
-              fontSize: '0.78rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <IconWhatsApp size={14} />
-            <span>WhatsApp</span>
+            {copiedLink ? '✓ Link Copied' : 'Copy Link'}
           </button>
         </div>
       </div>
@@ -406,182 +386,190 @@ ${window.location.href}
         id="digital-receipt-card"
         style={{
           width: '100%',
-          maxWidth: '480px',
+          maxWidth: '520px',
           background: '#ffffff',
           borderRadius: '16px',
-          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.35)',
+          boxShadow: '0 10px 30px rgba(15, 23, 42, 0.08)',
           overflow: 'hidden',
-          border: '1px solid #e2e8f0',
+          border: '1px solid #e4e4e7',
         }}
       >
-        {/* Decorative Top Accent Stripe */}
-        <div
-          style={{
-            height: '6px',
-            background: 'linear-gradient(90deg, #059669 0%, #10b981 50%, #d97706 100%)',
-          }}
-        />
+        {/* Subtle Top Accent Bar */}
+        <div style={{ height: '4px', background: '#0f172a' }} />
 
-        {/* Store Luxury Header */}
+        {/* Store Brand Header */}
         <div
           style={{
-            padding: '26px 20px 18px 20px',
+            padding: '28px 24px 20px 24px',
             textAlign: 'center',
-            borderBottom: '1px solid #e2e8f0',
-            background: 'linear-gradient(180deg, #f8fafc 0%, #ffffff 100%)',
+            borderBottom: '1px solid #f1f5f9',
+            background: '#ffffff',
           }}
         >
           <img
             src={bill.storeLogoUrl || './krunnex-pos-logo.png'}
             alt={bill.storeName}
             style={{
-              height: '46px',
+              height: '54px',
               maxWidth: '180px',
               objectFit: 'contain',
               margin: '0 auto 12px auto',
               display: 'block',
             }}
           />
-          <div
-            style={{
-              display: 'inline-block',
-              background: '#0f172a',
-              color: '#ffffff',
-              border: 'none',
-              padding: '4px 12px',
-              borderRadius: '20px',
-              fontSize: '0.72rem',
-              fontWeight: 900,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              marginBottom: '8px',
-            }}
-          >
-            Official Tax Invoice
-          </div>
           <h1
             style={{
-              margin: '0 0 4px 0',
-              fontSize: '2.2rem',
-              fontWeight: 950,
-              letterSpacing: '0.08em',
-              color: '#000000',
+              margin: '0 0 6px 0',
+              fontSize: '1.25rem',
+              fontWeight: 700,
+              letterSpacing: '0.06em',
+              color: '#0f172a',
               textTransform: 'uppercase',
-              lineHeight: 1.1,
+              lineHeight: 1.25,
             }}
           >
             {bill.storeName || 'DUPPATI'}
           </h1>
           <p
             style={{
-              margin: '0 0 4px 0',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              color: '#000000',
-              lineHeight: 1.4,
+              margin: '0 auto 6px auto',
+              maxWidth: '380px',
+              fontSize: '0.78rem',
+              fontWeight: 400,
+              color: '#64748b',
+              lineHeight: 1.45,
             }}
           >
             {bill.storeAddress}
           </p>
           <div
             style={{
-              fontSize: '0.78rem',
-              fontWeight: 800,
-              color: '#000000',
+              fontSize: '0.74rem',
+              fontWeight: 500,
+              color: '#475569',
               display: 'flex',
               justifyContent: 'center',
-              gap: '14px',
+              gap: '12px',
               flexWrap: 'wrap',
               marginTop: '4px',
             }}
           >
-            <span>GSTIN: <strong>{bill.storeGstin}</strong></span>
-            <span>Tel: <strong>{bill.storePhone}</strong></span>
+            {bill.storeGstin && <span>GSTIN: {bill.storeGstin}</span>}
+            {bill.storePhone && <span>• Tel: {bill.storePhone}</span>}
+          </div>
+          <div
+            style={{
+              marginTop: '14px',
+              paddingTop: '10px',
+              borderTop: '1px solid #f1f5f9',
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              letterSpacing: '0.2em',
+              color: '#64748b',
+              textTransform: 'uppercase',
+            }}
+          >
+            {bill.receiptTitle || 'Tax Invoice'}
           </div>
         </div>
 
-        {/* Invoice & Customer Meta Bar */}
+        {/* Invoice & Customer Meta Grid */}
         <div
           style={{
-            padding: '14px 20px',
-            background: '#ffffff',
-            borderBottom: '2px solid #000000',
-            fontSize: '0.86rem',
-            fontWeight: 800,
-            color: '#000000',
+            margin: '16px 20px 4px 20px',
+            padding: '14px 16px',
+            background: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            borderRadius: '10px',
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '10px 16px',
+            fontSize: '0.8rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-            <div>
-              <span style={{ color: '#000000' }}>Invoice No: </span>
-              <strong style={{ color: '#000000', fontFamily: 'monospace', fontSize: '0.95rem' }}>#{bill.invoiceNumber}</strong>
+          <div>
+            <div style={{ fontSize: '0.68rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Invoice No
+            </div>
+            <div style={{ fontWeight: 700, color: '#0f172a', fontFamily: 'monospace', fontSize: '0.88rem', marginTop: '2px' }}>
+              #{bill.invoiceNumber}
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Status
             </div>
             <div
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                background: '#000000',
-                color: '#ffffff',
-                padding: '3px 10px',
-                borderRadius: '12px',
-                fontSize: '0.76rem',
-                fontWeight: 900,
+                background: '#ecfdf5',
+                color: '#047857',
+                border: '1px solid #a7f3d0',
+                padding: '2px 9px',
+                borderRadius: '999px',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                marginTop: '2px',
               }}
             >
-              <IconCheckCircle size={13} />
-              <span>PAID</span>
+              <IconCheckCircle size={12} />
+              <span>PAID • {bill.paymentMode}</span>
             </div>
           </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#000000', fontSize: '0.84rem' }}>
-            <div>
-              <span>Date: </span>
-              <strong>{dateFormatted} • {timeFormatted}</strong>
+          <div>
+            <div style={{ fontSize: '0.68rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Date &amp; Time
             </div>
-            {bill.customerName && (
-              <div>
-                <span>Billed To: </span>
-                <strong style={{ color: '#000000' }}>{bill.customerName}</strong>
-              </div>
-            )}
+            <div style={{ fontWeight: 600, color: '#1e293b', marginTop: '2px' }}>
+              {dateFormatted}, {timeFormatted}
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Billed To
+            </div>
+            <div style={{ fontWeight: 600, color: '#1e293b', marginTop: '2px' }}>
+              {bill.customerName || 'Walk-in Guest'}
+            </div>
           </div>
         </div>
 
         {/* Itemized Table */}
         <div style={{ padding: '16px 20px' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', fontVariantNumeric: 'tabular-nums' }}>
             <thead>
-              <tr style={{ borderBottom: '2.5px solid #000000', textAlign: 'left', color: '#000000', fontSize: '0.86rem' }}>
-                <th style={{ padding: '6px 0', fontWeight: 950, width: '52%' }}>Item Details</th>
-                <th style={{ padding: '6px 4px', fontWeight: 950, textAlign: 'center', width: '12%' }}>Qty</th>
-                <th style={{ padding: '6px 4px', fontWeight: 950, textAlign: 'right', width: '16%' }}>Rate</th>
-                <th style={{ padding: '6px 0', fontWeight: 950, textAlign: 'right', width: '20%' }}>Amount</th>
+              <tr style={{ borderBottom: '1px solid #cbd5e1', textAlign: 'left', color: '#64748b', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <th style={{ padding: '8px 0', fontWeight: 700, width: '50%' }}>Item</th>
+                <th style={{ padding: '8px 4px', fontWeight: 700, textAlign: 'center', width: '12%' }}>Qty</th>
+                <th style={{ padding: '8px 4px', fontWeight: 700, textAlign: 'right', width: '18%' }}>Rate</th>
+                <th style={{ padding: '8px 0', fontWeight: 700, textAlign: 'right', width: '20%' }}>Amount</th>
               </tr>
             </thead>
             <tbody>
               {bill.items.map((item, idx) => (
-                <tr key={idx} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                  <td style={{ padding: '10px 0 8px 0', verticalAlign: 'top' }}>
-                    <div style={{ fontWeight: 900, color: '#000000', fontSize: '0.98rem', lineHeight: 1.3 }}>{item.name}</div>
+                <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '11px 0', verticalAlign: 'top' }}>
+                    <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.88rem', lineHeight: 1.35 }}>{item.name}</div>
                     {item.variantName && (
-                      <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginTop: '2px' }}>
-                        • {item.variantName}
+                      <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '2px' }}>
+                        {item.variantName}
                       </div>
                     )}
                     {item.hsnCode && (
-                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#64748b' }}>
+                      <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '1px' }}>
                         HSN: {item.hsnCode}
                       </div>
                     )}
                   </td>
-                  <td style={{ padding: '10px 4px 8px 4px', textAlign: 'center', verticalAlign: 'top', fontWeight: 900, fontSize: '0.95rem', color: '#000000' }}>
+                  <td style={{ padding: '11px 4px', textAlign: 'center', verticalAlign: 'top', fontWeight: 600, color: '#334155' }}>
                     {item.quantity}
                   </td>
-                  <td style={{ padding: '10px 4px 8px 4px', textAlign: 'right', verticalAlign: 'top', fontWeight: 800, fontSize: '0.92rem', color: '#000000' }}>
+                  <td style={{ padding: '11px 4px', textAlign: 'right', verticalAlign: 'top', fontWeight: 500, color: '#475569' }}>
                     ₹{item.unitPrice.toFixed(2)}
                   </td>
-                  <td style={{ padding: '10px 0 8px 0', textAlign: 'right', verticalAlign: 'top', fontWeight: 950, fontSize: '1.05rem', color: '#000000' }}>
+                  <td style={{ padding: '11px 0', textAlign: 'right', verticalAlign: 'top', fontWeight: 700, color: '#0f172a' }}>
                     ₹{item.lineTotal.toFixed(2)}
                   </td>
                 </tr>
@@ -592,29 +580,29 @@ ${window.location.href}
           {/* Pricing Totals Box */}
           <div
             style={{
-              borderTop: '2.5px solid #000000',
-              marginTop: '12px',
-              paddingTop: '10px',
-              fontSize: '0.88rem',
-              fontWeight: 800,
-              color: '#000000',
+              borderTop: '1px solid #e2e8f0',
+              marginTop: '8px',
+              paddingTop: '12px',
+              fontSize: '0.84rem',
+              color: '#475569',
+              fontVariantNumeric: 'tabular-nums',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-              <span>Subtotal:</span>
-              <span style={{ fontWeight: 900 }}>₹{bill.subtotal.toFixed(2)}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+              <span>Subtotal (Taxable)</span>
+              <span style={{ fontWeight: 600, color: '#0f172a' }}>₹{bill.subtotal.toFixed(2)}</span>
             </div>
 
             {bill.discountAmount > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px', fontWeight: 900 }}>
-                <span>Savings / Discount:</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', color: '#059669', fontWeight: 600 }}>
+                <span>Savings / Discount</span>
                 <span>-₹{bill.discountAmount.toFixed(2)}</span>
               </div>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-              <span>Tax (CGST 2.5% + SGST 2.5%):</span>
-              <span style={{ fontWeight: 900 }}>₹{bill.taxAmount.toFixed(2)}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+              <span>CGST + SGST</span>
+              <span style={{ fontWeight: 600, color: '#0f172a' }}>₹{bill.taxAmount.toFixed(2)}</span>
             </div>
 
             {/* Net Total Box */}
@@ -623,23 +611,22 @@ ${window.location.href}
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                background: '#ffffff',
-                border: '2.5px solid #000000',
-                borderRadius: '8px',
-                padding: '12px 16px',
-                margin: '12px 0',
-                color: '#000000',
+                background: '#0f172a',
+                borderRadius: '10px',
+                padding: '13px 16px',
+                margin: '12px 0 4px 0',
+                color: '#ffffff',
               }}
             >
               <div>
-                <div style={{ fontSize: '0.78rem', textTransform: 'uppercase', fontWeight: 950 }}>
-                  Total Amount Paid
+                <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#94a3b8', fontWeight: 600 }}>
+                  Total Paid
                 </div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#334155' }}>
-                  Via {bill.paymentMode} {bill.paymentRef ? `(${bill.paymentRef})` : ''}
+                <div style={{ fontSize: '0.78rem', color: '#cbd5e1', marginTop: '1px' }}>
+                  Paid via {bill.paymentMode} {bill.paymentRef ? `(${bill.paymentRef})` : ''}
                 </div>
               </div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 950, color: '#000000' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ffffff' }}>
                 ₹{bill.totalAmount.toFixed(2)}
               </div>
             </div>
