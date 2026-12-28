@@ -185,43 +185,8 @@ export const AuthLoginScreen: React.FC<AuthLoginScreenProps> = ({
           </button>
         </form>
 
-        <div
-          style={{
-            marginTop: '18px',
-            paddingTop: '14px',
-            borderTop: '1px solid #f1f5f9',
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '0.78rem',
-            fontWeight: 600,
-            color: connectivity === 'ONLINE' ? '#15803d' : connectivity === 'RECONNECTING' ? '#b45309' : '#b91c1c',
-          }}
-        >
-          <span
-            style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '999px',
-              background: connectivity === 'ONLINE' ? '#10b981' : connectivity === 'RECONNECTING' ? '#f59e0b' : '#ef4444',
-              display: 'inline-block',
-            }}
-          />
-          <span>
-            {connectivity === 'ONLINE'
-              ? 'Server Connected (Online)'
-              : connectivity === 'RECONNECTING'
-              ? 'Reconnecting to Server...'
-              : 'Offline — Check Store Wi-Fi'}
-          </span>
-        </div>
-        <div style={{ textAlign: 'center', marginTop: '6px', fontSize: '0.7rem', color: '#94a3b8' }}>
-          {posApiClient.getConfig().baseUrl.replace(/^https?:\/\//, '')} •{' '}
-          {typeof window !== 'undefined' &&
-          Boolean((window as unknown as { desktopPos?: { isDesktop?: boolean } }).desktopPos?.isDesktop)
-            ? 'Desktop IPC'
-            : 'Web'}
+        <div style={{ textAlign: 'center', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #f1f5f9', fontSize: '0.74rem', color: '#64748b' }}>
+          {posApiClient.getConfig().baseUrl.replace(/^https?:\/\//, '')}
         </div>
       </div>
     </div>

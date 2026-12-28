@@ -224,46 +224,19 @@ export function App() {
     return () => clearInterval(interval);
   }, [loadCatalog, loadTables, loadAllOrders]);
 
-  // Real-time online/offline connectivity monitor + 30s health heartbeat + session expiry listener
+  // Browser online/offline listener + session expiry + desktop bridge listeners
   useEffect(() => {
     let active = true;
-    let lastState: 'ONLINE' | 'RECONNECTING' | 'OFFLINE' =
-      typeof navigator !== 'undefined' && !navigator.onLine ? 'OFFLINE' : 'ONLINE';
-
-    const verifyHealth = async () => {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        if (active) {
-          lastState = 'OFFLINE';
-          setConnectivity('OFFLINE');
-        }
-        return;
-      }
-      const ok = await posApiClient.checkHealth();
-      if (!active) return;
-      if (ok) {
-        const wasDisconnected = lastState !== 'ONLINE';
-        lastState = 'ONLINE';
-        setConnectivity('ONLINE');
-        if (wasDisconnected) {
-          void loadCatalog();
-          void loadAllOrders();
-        }
-      } else {
-        lastState = 'OFFLINE';
-        setConnectivity('OFFLINE');
-      }
-    };
 
     const handleOnline = () => {
       if (!active) return;
-      lastState = 'RECONNECTING';
-      setConnectivity('RECONNECTING');
-      void verifyHealth();
+      setConnectivity('ONLINE');
+      void loadCatalog();
+      void loadAllOrders();
     };
 
     const handleOffline = () => {
       if (!active) return;
-      lastState = 'OFFLINE';
       setConnectivity('OFFLINE');
     };
 
@@ -275,12 +248,9 @@ export function App() {
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
-    window.addEventListener('focus', verifyHealth);
     window.addEventListener('pos:session-expired', handleSessionExpired);
 
-    void verifyHealth();
     posApiClient.syncDesktopBridge();
-    const healthTimer = setInterval(verifyHealth, 30000);
 
     const desktopBridge = (window as unknown as {
       desktopPos?: {
@@ -299,12 +269,10 @@ export function App() {
 
     return () => {
       active = false;
-      clearInterval(healthTimer);
       unsubUpdate?.();
       unsubSync?.();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
-      window.removeEventListener('focus', verifyHealth);
       window.removeEventListener('pos:session-expired', handleSessionExpired);
     };
   }, [loadCatalog, loadAllOrders]);
