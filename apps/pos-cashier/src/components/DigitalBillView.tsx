@@ -281,18 +281,19 @@ ${window.location.href}
       className="digital-bill-scroll-root"
       style={{
         position: 'fixed',
-        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
         overflowY: 'auto',
+        overflowX: 'hidden',
         WebkitOverflowScrolling: 'touch',
+        touchAction: 'pan-y',
         zIndex: 50,
-        minHeight: '100vh',
         background: '#f4f4f5',
         color: '#0f172a',
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-        padding: '20px 12px 60px 12px',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
+        padding: '16px 12px calc(96px + env(safe-area-inset-bottom, 0px)) 12px',
       }}
     >
       {/* Top Utility Bar */}
@@ -300,10 +301,10 @@ ${window.location.href}
         style={{
           width: '100%',
           maxWidth: '520px',
+          margin: '0 auto 14px auto',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          marginBottom: '14px',
         }}
         className="no-print"
       >
@@ -411,6 +412,7 @@ ${window.location.href}
         style={{
           width: '100%',
           maxWidth: '520px',
+          margin: '0 auto',
           background: '#ffffff',
           borderRadius: '16px',
           boxShadow: '0 10px 30px rgba(15, 23, 42, 0.08)',
