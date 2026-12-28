@@ -9,7 +9,7 @@ interface AuthLoginScreenProps {
 
 export const AuthLoginScreen: React.FC<AuthLoginScreenProps> = ({
   onLoginSuccess,
-  connectivity,
+  connectivity: _connectivity,
   sessionMessage,
 }) => {
   const [email, setEmail] = useState('');
