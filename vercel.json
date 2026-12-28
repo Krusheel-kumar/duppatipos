@@ -10,6 +10,10 @@
       "destination": "https://duppati-pos-production.up.railway.app/api/:path*"
     },
     {
+      "source": "/b/assets/:path*",
+      "destination": "/assets/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

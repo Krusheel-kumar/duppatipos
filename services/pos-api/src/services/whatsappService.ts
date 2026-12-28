@@ -92,7 +92,7 @@ export async function sendCustomerDigitalBillWhatsApp(
 
   const publicBase = env.PUBLIC_POS_URL.replace(/\/+$/, '');
   const signedToken = createSignedBillToken(input.invoiceNumber);
-  const billUrl = `${publicBase}/b/${signedToken}`;
+  const billUrl = `${publicBase}/?b=${signedToken}`;
 
   const templatePayload: Record<string, unknown> = {
     name: env.MSG91_WA_CUSTOMER_TEMPLATE || 'customer_bill',
