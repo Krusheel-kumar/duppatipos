@@ -278,12 +278,18 @@ ${window.location.href}
 
   return (
     <div
+      className="digital-bill-scroll-root"
       style={{
+        position: 'fixed',
+        inset: 0,
+        overflowY: 'auto',
+        WebkitOverflowScrolling: 'touch',
+        zIndex: 50,
         minHeight: '100vh',
         background: '#f4f4f5',
         color: '#0f172a',
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-        padding: '24px 12px 60px 12px',
+        padding: '20px 12px 60px 12px',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -329,6 +335,24 @@ ${window.location.href}
         )}
 
         <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={isDownloadingPdf}
+            style={{
+              background: '#0f172a',
+              color: '#ffffff',
+              border: 'none',
+              padding: '7px 12px',
+              borderRadius: '8px',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              cursor: isDownloadingPdf ? 'wait' : 'pointer',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            {isDownloadingPdf ? 'Saving...' : '⬇ Download PDF'}
+          </button>
           <button
             type="button"
             onClick={handleCopyLink}
@@ -765,6 +789,13 @@ ${window.location.href}
           body {
             background: #ffffff !important;
             padding: 0 !important;
+            overflow: visible !important;
+          }
+          .digital-bill-scroll-root {
+            position: static !important;
+            overflow: visible !important;
+            padding: 0 !important;
+            background: #ffffff !important;
           }
           .no-print {
             display: none !important;
