@@ -72,7 +72,7 @@ export class PosApiClient {
       .replace(/\/+$/, '');
     const rawBaseUrl =
       isDesktop && (!envBaseUrl || envBaseUrl.includes('localhost'))
-        ? 'https://duppati-pos-production.up.railway.app'
+        ? 'https://duppatipos.krunnex.in'
         : envBaseUrl;
     const normalizedBaseUrl = /^https?:\/\//i.test(rawBaseUrl) ? rawBaseUrl : `https://${rawBaseUrl}`;
     this.config = {

@@ -120,7 +120,6 @@ function nodeHttpRequest(
       {
         method: opts.method || 'GET',
         headers: opts.headers || {},
-        family: 4,
         timeout: opts.timeoutMs ?? 15000,
       },
       (res) => {
@@ -153,7 +152,7 @@ function registerIpcHandlers(): void {
     const raw = (baseUrl || '').trim();
     const target = (
       !raw || raw.includes('localhost')
-        ? 'https://duppati-pos-production.up.railway.app'
+        ? 'https://duppatipos.krunnex.in'
         : raw
     ).replace(/\/+$/, '');
     try {
