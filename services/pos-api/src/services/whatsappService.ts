@@ -43,6 +43,22 @@ export interface CustomerBillWhatsAppInput {
   totalAmount: number;
 }
 
+export interface OwnerSaleAlertWhatsAppInput {
+  ownerPhone?: string | null;
+  invoiceNumber: string;
+  createdAt: Date | string;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  totalAmount: number;
+  paymentMode?: string | null;
+  items: Array<{
+    itemName: string;
+    quantity: number;
+    lineTotal: number;
+    barcodeSnapshot?: string | null;
+  }>;
+}
+
 export interface WhatsAppSendResult {
   sent: boolean;
   skipped?: boolean;
@@ -59,8 +75,9 @@ export function normalizeIndianPhone(rawPhone?: string | null): string | null {
   return null;
 }
 
-function cleanParam(value: string): string {
-  return value.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim() || '-';
+function cleanParam(value: string, maxLen = 900): string {
+  const cleaned = value.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim() || '-';
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 3)}...` : cleaned;
 }
 
 function formatIstDateTime(input: Date | string): string {
@@ -77,37 +94,23 @@ function formatIstDateTime(input: Date | string): string {
   }).format(date);
 }
 
-export async function sendCustomerDigitalBillWhatsApp(
-  input: CustomerBillWhatsAppInput
+async function sendMsg91TemplateMessage(
+  toPhone: string,
+  templateName: string,
+  components: Record<string, { type: 'text'; value: string }>
 ): Promise<WhatsAppSendResult> {
   const authKey = env.AUTH_KEY_MSG91 || env.MSG91_AUTH_KEY;
   if (!authKey) {
     return { sent: false, skipped: true, reason: 'AUTH_KEY_MSG91 is not configured' };
   }
 
-  const phone = normalizeIndianPhone(input.customerPhone);
-  if (!phone) {
-    return { sent: false, skipped: true, reason: 'Customer phone number is missing or invalid' };
-  }
-
-  const publicBase = env.PUBLIC_POS_URL.replace(/\/+$/, '');
-  const signedToken = createSignedBillToken(input.invoiceNumber);
-  const billUrl = `${publicBase}/?b=${signedToken}`;
-
   const templatePayload: Record<string, unknown> = {
-    name: env.MSG91_WA_CUSTOMER_TEMPLATE || 'customer_bill',
+    name: templateName,
     language: { code: 'en', policy: 'deterministic' },
     to_and_components: [
       {
-        to: [phone],
-        components: {
-          body_1: { type: 'text', value: cleanParam(input.customerName || 'Valued Customer') },
-          body_2: { type: 'text', value: cleanParam(input.storeName || 'Duppati') },
-          body_3: { type: 'text', value: cleanParam(input.invoiceNumber) },
-          body_4: { type: 'text', value: cleanParam(formatIstDateTime(input.createdAt)) },
-          body_5: { type: 'text', value: Number(input.totalAmount || 0).toFixed(2) },
-          body_6: { type: 'text', value: billUrl },
-        },
+        to: [toPhone],
+        components,
       },
     ],
   };
@@ -143,14 +146,64 @@ export async function sendCustomerDigitalBillWhatsApp(
 
     const respText = await res.text().catch(() => '');
     if (!res.ok) {
-      console.warn('[MSG91 WhatsApp] Failed:', res.status, respText);
+      console.warn(`[MSG91 WhatsApp:${templateName}] Failed:`, res.status, respText);
       return { sent: false, status: res.status, reason: respText || `HTTP ${res.status}` };
     }
 
     return { sent: true, status: res.status };
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'Network error';
-    console.warn('[MSG91 WhatsApp] Error:', reason);
+    console.warn(`[MSG91 WhatsApp:${templateName}] Error:`, reason);
     return { sent: false, reason };
   }
+}
+
+export async function sendCustomerDigitalBillWhatsApp(
+  input: CustomerBillWhatsAppInput
+): Promise<WhatsAppSendResult> {
+  const phone = normalizeIndianPhone(input.customerPhone);
+  if (!phone) {
+    return { sent: false, skipped: true, reason: 'Customer phone number is missing or invalid' };
+  }
+
+  const publicBase = env.PUBLIC_POS_URL.replace(/\/+$/, '');
+  const signedToken = createSignedBillToken(input.invoiceNumber);
+  const billUrl = `${publicBase}/?b=${signedToken}`;
+
+  return sendMsg91TemplateMessage(phone, env.MSG91_WA_CUSTOMER_TEMPLATE || 'customer_bill', {
+    body_1: { type: 'text', value: cleanParam(input.customerName || 'Valued Customer') },
+    body_2: { type: 'text', value: cleanParam(input.storeName || 'Duppati') },
+    body_3: { type: 'text', value: cleanParam(input.invoiceNumber) },
+    body_4: { type: 'text', value: cleanParam(formatIstDateTime(input.createdAt)) },
+    body_5: { type: 'text', value: Number(input.totalAmount || 0).toFixed(2) },
+    body_6: { type: 'text', value: billUrl },
+  });
+}
+
+export async function sendOwnerSaleAlertWhatsApp(
+  input: OwnerSaleAlertWhatsAppInput
+): Promise<WhatsAppSendResult> {
+  const ownerPhone = normalizeIndianPhone(input.ownerPhone || env.OWNER_ALERT_WHATSAPP);
+  if (!ownerPhone) {
+    return { sent: false, skipped: true, reason: 'OWNER_ALERT_WHATSAPP is not configured' };
+  }
+
+  const invoiceDetails = `${input.invoiceNumber} (${formatIstDateTime(input.createdAt)})`;
+  const customerDetails = input.customerPhone
+    ? `${input.customerName || 'Customer'} (${input.customerPhone})`
+    : input.customerName || 'Walk-in Guest';
+  const itemsSummary = input.items
+    .map((it) => {
+      const code = it.barcodeSnapshot ? ` [${it.barcodeSnapshot}]` : '';
+      return `${it.quantity}x ${it.itemName}${code} ₹${Number(it.lineTotal || 0).toFixed(2)}`;
+    })
+    .join(' | ');
+  const paymentSummary = `₹${Number(input.totalAmount || 0).toFixed(2)} Paid via ${input.paymentMode || 'PAID'}`;
+
+  return sendMsg91TemplateMessage(ownerPhone, env.MSG91_WA_OWNER_TEMPLATE || 'owner_alert_whatsup', {
+    body_1: { type: 'text', value: cleanParam(invoiceDetails) },
+    body_2: { type: 'text', value: cleanParam(customerDetails) },
+    body_3: { type: 'text', value: cleanParam(itemsSummary) },
+    body_4: { type: 'text', value: cleanParam(paymentSummary) },
+  });
 }

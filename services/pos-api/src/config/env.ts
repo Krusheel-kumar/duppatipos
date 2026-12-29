@@ -14,6 +14,8 @@ const envSchema = z.object({
   MSG91_AUTH_KEY: z.string().trim().optional(),
   MSG91_WHATSAPP_NUMBER: z.string().trim().optional(),
   MSG91_WA_CUSTOMER_TEMPLATE: z.string().trim().default('customer_bill'),
+  MSG91_WA_OWNER_TEMPLATE: z.string().trim().default('owner_alert_whatsup'),
+  OWNER_ALERT_WHATSAPP: z.string().trim().optional(),
   MSG91_WA_NAMESPACE: z.string().trim().optional(),
   PUBLIC_POS_URL: z.string().trim().default('https://duppatipos.krunnex.in'),
 });

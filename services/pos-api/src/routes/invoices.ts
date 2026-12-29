@@ -2,7 +2,11 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.js';
-import { sendCustomerDigitalBillWhatsApp, verifySignedBillToken } from '../services/whatsappService.js';
+import {
+  sendCustomerDigitalBillWhatsApp,
+  sendOwnerSaleAlertWhatsApp,
+  verifySignedBillToken,
+} from '../services/whatsappService.js';
 import {
   barcodeUnits,
   customers,
@@ -398,6 +402,16 @@ export async function invoiceRoutes(app: FastifyInstance) {
           totalAmount: result.invoice.totalAmount,
         });
       }
+
+      void sendOwnerSaleAlertWhatsApp({
+        invoiceNumber: result.invoice.invoiceNumber,
+        createdAt: result.invoice.createdAt,
+        customerName: result.invoice.customerName,
+        customerPhone: result.invoice.customerPhone,
+        totalAmount: result.invoice.totalAmount,
+        paymentMode: result.invoice.payments?.[0]?.method || 'PAID',
+        items: result.invoice.items,
+      });
 
       return reply.status(201).send(result);
     } catch (err) {
